@@ -23,7 +23,7 @@ npm start                     # http://localhost:3000
 
 Open three things on the same wifi:
 
-- **TV:** `http://<laptop-ip>:3000/host`. Tap 🔇 once inside each game to turn its sound on.
+- **TV:** `http://<laptop-ip>:3000/host`. Tap 🔇 once to turn on sound and background music (browsers need one tap).
 - **Game master (you):** `http://<laptop-ip>:3000/gm`, on your phone or laptop
 - **Guests:** `http://<laptop-ip>:3000`, room code **DOOM**
 
@@ -67,6 +67,10 @@ teams:
 - **Team names** should match the factions on the character cards (Avengers, X-Men, Fantastic Four)
   so guests are placed automatically.
 - Each game can also take a `sheetCsvUrl` (a Google Sheet published as CSV) and `enabled: false`.
+- **Music:** `music:` sets the TV's background music for the lobby and each game: the built-in
+  `carols` or `heroic`, `off`, or your own files in [`music/`](music/README.md) / `https://` URLs.
+  The GM bar has **♪ On/Off** and a volume control for the night. Sound effects are synthesized
+  (sleigh bells, glockenspiel, brass, timpani); no audio files needed.
 - `npm run config:check` prints what the server will use and flags typos (a missing icon file,
   a bad color, an odd room code) without starting anything. A broken file stops the server with the
   line number; anything else falls back to the default and shows a warning on the GM page.
@@ -84,6 +88,9 @@ that setting in the file; leave it unset or empty and the file's value stands.
 | `JEOPARDY_ENABLED`, `FACEOFF_ENABLED` | `true` / `false` |
 | `JEOPARDY_SHEET_CSV_URL`, `FACEOFF_SHEET_CSV_URL` | Google Sheet published as CSV |
 | `FACEOFF_WILDS` | Wild cards in the Face-Off deck (0–12) |
+| `MUSIC_VOLUME` | Background music volume, 0–100 |
+| `MUSIC_LOBBY`, `MUSIC_JEOPARDY`, `MUSIC_FACEOFF` | `carols`, `heroic`, `off`, or comma-separated files in `music/` / `https://` URLs |
+| `MUSIC_DIR` | Where music files and Name That Tune clips live (default `music/`) |
 | `TEAM_1_NAME`, `TEAM_1_COLOR`, `TEAM_1_ICON` | Team 1 (file order: 1 Avengers, 2 X-Men, 3 Fantastic Four). Same for `TEAM_2_…`, `TEAM_3_…`; a higher number adds a team |
 
 - **On Railway:** service → **Variables** → **Raw Editor**, paste the lines you want from

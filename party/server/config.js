@@ -6,6 +6,7 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import YAML from 'yaml'
+import { resolveAudio } from '../../shared/media-files.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 export const REPO_ROOT = path.resolve(__dirname, '..', '..')
@@ -24,7 +25,11 @@ const DEFAULTS = {
     { name: 'X-Men', color: '#e7b93c' },
     { name: 'Fantastic Four', color: '#4a9fe8' },
   ],
+  // background music on the TV, per screen: built-in "carols" / "heroic", "off", or files/URLs
+  music: { volume: 30, lobby: ['carols'], jeopardy: ['carols'], faceoff: ['heroic'] },
 }
+export const MUSIC_SCENES = ['lobby', ...GAME_IDS]
+export const BUILTIN_MUSIC = ['carols', 'heroic']
 
 // Env var -> setting. Unset or empty means "use the file". Teams are numbered in file order
 // (1 = the first team in party.config.yaml); a number past the end adds a team.
@@ -38,6 +43,10 @@ export const ENV = {
   FACEOFF_ENABLED: 'games.faceoff.enabled',
   FACEOFF_SHEET_CSV_URL: 'games.faceoff.sheetCsvUrl',
   FACEOFF_WILDS: 'games.faceoff.wilds',
+  MUSIC_VOLUME: 'music.volume',
+  MUSIC_LOBBY: 'music.lobby',
+  MUSIC_JEOPARDY: 'music.jeopardy',
+  MUSIC_FACEOFF: 'music.faceoff',
 }
 const TEAM_ENV = /^TEAM_(\d{1,2})_(NAME|COLOR|ICON)$/
 const MAX_TEAMS = 12
@@ -167,8 +176,43 @@ export function loadConfig(file = configFile(), env = process.env) {
     teams.push({ name, color: color || DEFAULTS.teams[teams.length % DEFAULTS.teams.length].color, icon: resolveIcon(t.icon, `"${name}"${via(i, 'icon')}`, teams.length, iconFiles, warnings) })
   })
 
-  return { title, roomCode, games, teams, iconFiles, warnings, file, envUsed: [...new Set(applied.from.values())] }
+  const music = resolveMusic(raw.music, where, warnings)
+
+  return { title, roomCode, games, teams, music, iconFiles, warnings, file, envUsed: [...new Set(applied.from.values())] }
 }
+
+/**
+ * music: { volume: 0–100, lobby / jeopardy / faceoff: a track or a list of tracks }. A track is
+ * "carols" or "heroic" (built in), "off", an https:// URL, or a file in the music folder. Env
+ * vars take a comma-separated list. Returns { volume: 0–1, scenes: { lobby: [track], … } } with
+ * tracks as { kind: 'builtin', id } or { kind: 'file', src }.
+ */
+function resolveMusic(rawMusic, where, warnings) {
+  const d = DEFAULTS.music
+  const m = rawMusic === false || rawMusic === 'off' ? Object.fromEntries(MUSIC_SCENES.map(k => [k, 'off'])) : rawMusic && typeof rawMusic === 'object' ? rawMusic : {}
+  if (rawMusic !== undefined && rawMusic !== false && rawMusic !== 'off' && (typeof rawMusic !== 'object' || Array.isArray(rawMusic))) warnings.push('music should be settings (volume, lobby, jeopardy, faceoff); using the defaults.')
+  let volume = m.volume === undefined || m.volume === '' ? d.volume : Number(m.volume)
+  if (!Number.isFinite(volume) || volume < 0 || volume > 100) { warnings.push(`${where('music.volume')} should be 0–100; using ${d.volume}.`); volume = d.volume }
+  const scenes = {}
+  for (const scene of MUSIC_SCENES) {
+    let v = m[scene] === undefined || m[scene] === '' ? d[scene] : m[scene]
+    if (typeof v === 'string') v = v.split(',')
+    if (!Array.isArray(v)) { warnings.push(`${where(`music.${scene}`)} should be a track or a list of tracks; using ${d[scene].join(', ')}.`); v = d[scene] }
+    const tracks = []
+    for (const item of v.map(x => String(x ?? '').trim()).filter(Boolean)) {
+      const k = item.toLowerCase()
+      if (k === 'off' || k === 'none') continue
+      if (BUILTIN_MUSIC.includes(k)) { tracks.push({ kind: 'builtin', id: k }); continue }
+      const r = resolveAudio(item)
+      if (r.error) warnings.push(`${where(`music.${scene}`)}: ${r.error}; skipped (built-in tracks: ${BUILTIN_MUSIC.join(', ')}).`)
+      else if (r.src) tracks.push({ kind: 'file', src: r.src })
+    }
+    scenes[scene] = tracks
+  }
+  return { volume: volume / 100, scenes }
+}
+
+const describeTracks = tracks => (tracks.length ? tracks.map(t => (t.kind === 'builtin' ? t.id : decodeURIComponent(t.src.split('/').pop()))).join(', ') : 'off')
 
 function isColor(c) {
   return /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) || /^(rgb|rgba|hsl|hsla|oklch|color-mix)\(.+\)$/i.test(c) || /^[a-z]{3,20}$/i.test(c)
@@ -198,6 +242,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`  roomCode  ${c.roomCode}`)
     for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}`)
     for (const t of c.teams) console.log(`  team      ${t.name} ${t.color}${t.icon ? `  icon ${t.icon.split('?')[0]}` : ''}`)
+    console.log(`  music     volume ${Math.round(c.music.volume * 100)}; ${MUSIC_SCENES.map(k => `${k}: ${describeTracks(c.music.scenes[k])}`).join('; ')}`)
     if (c.warnings.length) { console.log('Warnings:'); for (const w of c.warnings) console.log(`  - ${w}`) } else console.log('No problems found.')
   } catch (e) {
     console.error(`FAIL: ${e.message}`)

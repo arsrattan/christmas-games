@@ -45,3 +45,18 @@ teams:
   - name: Fantastic Four
     color: "#4a9fe8"
     icon: assets/icons/fantastic-four.svg
+
+# Background music on the TV, per screen: the party lobby and each game. Each one is a track or
+# a list of tracks, played in order and looped:
+#   carols   built in: public-domain carols on a music box, with sleigh bells
+#   heroic   built in: an original brass-and-timpani march
+#   off      no music on that screen
+#   a file in the music/ folder (e.g. lobby-mix.mp3), or a full https:// URL to an mp3/ogg/m4a
+# It dips under the sound effects and stops while a Name That Tune clip plays. The GM can switch
+# it off and change the volume tonight from the bar at the top of the GM page.
+# Sound needs one tap on the TV's speaker button (browsers won't play audio before a tap).
+music:
+  volume: 30          # 0–100
+  lobby: carols
+  jeopardy: carols
+  faceoff: heroic

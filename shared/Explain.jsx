@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { RULES, MECHANICS } from './rules.js'
+import { sfx } from './sfx.js'
 import './explain.css'
 
 /** "**bold** text" -> React nodes. */
@@ -21,48 +22,55 @@ export function HowToPlay({ game, title = 'How to play', compact = false, classN
   )
 }
 
-const TV_MS = 11000
-const seenKey = k => `explained:${k}`
-const dismissed = k => { try { return sessionStorage.getItem(seenKey(k)) === '1' } catch { return false } }
-const dismiss = k => { try { sessionStorage.setItem(seenKey(k), '1') } catch { /* private mode */ } }
+/**
+ * ms left on the server's pop-up card (intro = { id, key, msLeft } or null), ticking down
+ * locally. Every component that waits on the card (the card itself, a buzzer) uses this.
+ */
+export function useIntroLeft(intro) {
+  const key = intro?.key || null
+  const end = useRef({ key: null, at: 0 })
+  if (end.current.key !== key) end.current = { key, at: key ? Date.now() + (intro.msLeft || 0) : 0 }
+  const left = key ? Math.max(0, end.current.at - Date.now()) : 0
+  const [, tick] = useState(0)
+  useEffect(() => {
+    if (!left) return undefined
+    const t = setInterval(() => tick(n => n + 1), 200)
+    return () => clearInterval(t)
+  }, [key, left > 0]) // eslint-disable-line
+  return left
+}
 
 /**
- * The pop-up card for a mechanic the first time it comes up. `intro` is the server's
- * { id, key } (null when nothing is being introduced).
- *  - tv: shows for ~11 s, with a bar that runs down, then gets out of the way.
- *  - phone: stays until "Got it" (once per device per game).
+ * The pop-up card for a mechanic the first time it comes up in a game. The server decides when
+ * (and for how long, about 8 s): the card closes on every screen at the same moment, and the
+ * players' buttons wait until it does. Phones can close it early with "Got it".
  */
 export function MechanicPopup({ game, intro, mode = 'phone', accent, icon = null }) {
   const m = intro ? MECHANICS[game]?.[intro.id] : null
   const key = intro?.key
-  const [open, setOpen] = useState(false)
-  const shownFor = useRef(null)
-
-  useEffect(() => {
-    if (!m || !key) { setOpen(false); return undefined }
-    if (mode === 'phone') { setOpen(!dismissed(key)); return undefined }
-    if (shownFor.current === key) return undefined
-    shownFor.current = key
-    setOpen(true)
-    const t = setTimeout(() => setOpen(false), TV_MS)
-    return () => clearTimeout(t)
-  }, [key, mode]) // eslint-disable-line
-
-  if (!m || !open) return null
-  const close = () => { dismiss(key); setOpen(false) }
+  const left = useIntroLeft(intro)
+  const [closed, setClosed] = useState(null)
+  const showing = !!(m && left && closed !== key)
+  useEffect(() => { if (showing && mode === 'tv') sfx.card() }, [showing && key]) // eslint-disable-line
+  if (!showing) return null
   return (
     <div className={`mech-pop ${mode}`} role="dialog" aria-modal={mode === 'phone'} aria-labelledby="mech-title" style={accent ? { '--mech': accent } : undefined}>
       <div className="mech-card">
-        <div className="mech-eyebrow">New: how this works</div>
+        <div className="mech-eyebrow"><span>New: how this works</span><span className="mech-secs">{Math.ceil(left / 1000)}s</span></div>
         <div className="mech-head">
           {icon}
           <h2 id="mech-title" className="mech-title">{m.title}</h2>
         </div>
         <ul className="mech-lines">{m.lines.map((l, i) => <li key={i}>{rich(l)}</li>)}</ul>
-        {mode === 'phone'
-          ? <button className="btn gold block" onClick={close} autoFocus>Got it</button>
-          : <div className="mech-timer" style={{ '--ms': `${TV_MS}ms` }} aria-hidden="true" />}
+        <Countdown key={key} ms={left} />
+        {mode === 'phone' && <button className="btn gold block" onClick={() => setClosed(key)} autoFocus>Got it</button>}
       </div>
     </div>
   )
+}
+
+/** The bar that runs down while the card is up (its length is fixed when it first appears). */
+function Countdown({ ms }) {
+  const [total] = useState(ms)
+  return <div className="mech-timer" style={{ '--ms': `${total}ms` }} aria-hidden="true" />
 }

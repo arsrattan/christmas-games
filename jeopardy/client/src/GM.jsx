@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { useRoomState, useHello, useConnected, send } from './socket.js'
 import { TitleMark, TeamMark, Gauntlet, useToast, ackWith, ConfirmButton, teamStyle, findTeam, signed } from './components.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
+import { useIntroLeft } from '../../../shared/Explain.jsx'
 
 const STAGE_LABEL = {
   board: 'Picking a clue',
@@ -102,6 +103,7 @@ function GamePanel({ state, act }) {
   const answer = state.secret?.answer ?? a?.answer
   const [wager, setWager] = useState('')
   const half = a ? Math.floor(a.value / 2) : 0
+  const holdSecs = Math.ceil(useIntroLeft(g.intro) / 1000)
 
   return (
     <div className="stack">
@@ -122,6 +124,13 @@ function GamePanel({ state, act }) {
           <>
             <p className="muted"><b style={{ color: 'var(--gold-soft)' }}>{a.category}</b> for {a.value}{a.dailyDouble ? ' (Daily Double)' : ''}</p>
             <p className="gm-clue">{a.question}</p>
+            {a.audio && (
+              <div className="row gm-tune">
+                <span className="muted">♪ Song clip on the TV{g.tune?.cmd === 'play' ? ' (playing)' : ''}:</span>
+                <button className="btn gold small" onClick={() => act('tune', { cmd: 'play' })}>▶ Play from the top</button>
+                <button className="btn ghost small" onClick={() => act('tune', { cmd: 'stop' })}>■ Stop</button>
+              </div>
+            )}
             <div className="secret">
               <div className="k">Answer (secret)</div>
               <div className="v">{answer || '—'}</div>
@@ -156,7 +165,7 @@ function GamePanel({ state, act }) {
         {g.stage === 'buzz' && (
           <>
             {g.lastResult?.firstShot && <ResultLine state={state} />}
-            <p>Buzzers are open{g.lastResult?.firstShot ? ' for the other teams' : ''}.{g.lockedTeamIds.length > 0 && <> Locked out: {g.lockedTeamIds.map(id => findTeam(state, id)?.name).filter(Boolean).join(', ')}.</>}</p>
+            <p>{holdSecs ? `Buzzers open in ${holdSecs}s (the explainer card is up).` : `Buzzers are open${g.lastResult?.firstShot ? ' for the other teams' : ''}.`}{g.lockedTeamIds.length > 0 && <> Locked out: {g.lockedTeamIds.map(id => findTeam(state, id)?.name).filter(Boolean).join(', ')}.</>}</p>
             <div className="row"><button className="btn ghost" onClick={() => act('nobody')}>Nobody got it</button></div>
           </>
         )}

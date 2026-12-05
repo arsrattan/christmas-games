@@ -40,7 +40,7 @@ export const MECHANICS = {
     steal: {
       title: 'Buzz in!',
       lines: [
-        'The picking team missed, so the buzzers are open for everyone else.',
+        'The picking team missed, so the buzzers open for everyone else **as soon as this card closes**.',
         'First phone to buzz answers out loud.',
         'Right: the points are yours and your team picks next.',
         'Wrong: you lose half and your team is locked out of this clue.',

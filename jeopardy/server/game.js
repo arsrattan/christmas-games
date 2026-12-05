@@ -1,5 +1,6 @@
 import { SLOTS } from './questions.js'
 import { STONES } from './stones.js'
+import { makeIntro, holdLeft, publicIntro, waitText } from '../../shared/hold.js'
 
 // Team Jeopardy engine. One instance per game (built fresh on start-game / reset).
 // Stages: board → clue (GM reads; the picking team gets the first shot) → reveal (they got it)
@@ -31,7 +32,7 @@ function slotClues(clues) {
   const standard = values.every(v => v % 100 === 0 && v >= 100 && v <= SLOTS * 100) && new Set(values).size === values.length
   clues.slice(0, SLOTS).forEach((c, i) => {
     const idx = standard ? c.value / 100 - 1 : i
-    slots[idx] = { value: c.value, question: c.question, answer: c.answer, stone: c.stone || null, dailyDouble: !!c.dailyDouble, done: false, missing: false }
+    slots[idx] = { value: c.value, question: c.question, answer: c.answer, stone: c.stone || null, dailyDouble: !!c.dailyDouble, audio: c.audio || null, done: false, missing: false }
   })
   if (!standard) {
     // keep padding values increasing after the last real clue
@@ -71,7 +72,8 @@ export class JeopardyGame {
     // pop-up explainers: each mechanic is introduced the first time it comes up in this game
     this.runId = Date.now().toString(36)
     this.seen = new Set()
-    this.intro = null // { id, key }
+    this.intro = null // { id, key, until }
+    this.tune = null // { n, cmd: 'play' | 'stop' }: the GM's controls for a clue's song clip
     const teams = room.teamList().filter(t => t.memberIds.length)
     this.pickingTeamId = teams.length ? teams[Math.floor(Math.random() * teams.length)].id : null
   }
@@ -125,6 +127,7 @@ export class JeopardyGame {
     this.lockedTeamIds = []
     this.lastResult = null
     this.votes = new Map()
+    this.tune = clue.audio ? { n: (this.tune?.n || 0) + 1, cmd: 'play' } : null
     if (clue.stone && this.candidates().length) this.stage = 'stone'
     else this.stage = clue.dailyDouble && this.room.teams.has(this.pickingTeamId) ? 'wager' : 'clue'
     if (this.stage === 'stone') this.introduce('stone')
@@ -137,8 +140,11 @@ export class JeopardyGame {
   introduce(id) {
     if (this.seen.has(id)) return
     this.seen.add(id)
-    this.intro = { id, key: `${this.runId}:${id}` }
+    this.intro = makeIntro(id, this.runId)
   }
+
+  /** ms left on the pop-up card; buzzers wait for it. */
+  holdMs() { return holdLeft(this.intro) }
 
   /** The picking team gets the first shot at a normal clue. */
   hasFirstShot() {
@@ -211,6 +217,14 @@ export class JeopardyGame {
     this.stage = 'dd-clue'
   }
 
+  /** GM: play (from the top) or stop the active clue's song clip on the TV. */
+  tuneCmd(cmd) {
+    const clue = this.clue()
+    if (!clue?.audio || this.stage === 'board') return 'This clue has no song clip'
+    if (cmd !== 'play' && cmd !== 'stop') return 'Unknown command'
+    this.tune = { n: (this.tune?.n || 0) + 1, cmd }
+  }
+
   /** GM override: skip the first shot and open the buzzers to every team. */
   openBuzzers() {
     if (this.stage !== 'clue') return 'Buzzers can only open after the clue is read'
@@ -236,6 +250,7 @@ export class JeopardyGame {
 
   buzz(player) {
     if (this.stage !== 'buzz') return 'Buzzers are closed'
+    if (this.holdMs()) return waitText(this.holdMs())
     if (!player.teamId || !this.room.teams.has(player.teamId)) return 'Join a team first!'
     if (this.lockedTeamIds.includes(player.teamId)) return 'Your team is locked out for this clue!'
     if (this.sittingOutIds().includes(player.id)) return "This one's about you — sit tight!"
@@ -299,6 +314,7 @@ export class JeopardyGame {
     this.wager = null
     this.lockedTeamIds = []
     this.intro = null
+    this.tune = null
     this.stage = 'board'
     if (this.allDone()) return 'end'
   }
@@ -351,7 +367,9 @@ export class JeopardyGame {
         stone: clue.stone || null,
         stoneColor: clue.stone ? STONES[clue.stone].color : null,
         answer: this.stage === 'reveal' && !clue.stone ? clue.answer : null,
+        audio: this.stage === 'wager' ? null : clue.audio || null,
       } : null,
+      tune: this.tune && this.stage !== 'wager' ? { ...this.tune } : null,
       wager: this.wager,
       wagerMax: this.stage === 'wager' ? this.wagerMax() : null,
       buzzed: buzzedPlayer ? { playerId: buzzedPlayer.id, name: buzzedPlayer.name, teamId: buzzedPlayer.teamId } : null,
@@ -359,7 +377,7 @@ export class JeopardyGame {
       sittingOutIds: this.sittingOutIds(),
       lastResult: this.lastResult ? { ...this.lastResult } : null,
       firstShot: this.hasFirstShot(),
-      intro: this.intro ? { ...this.intro } : null,
+      intro: publicIntro(this.intro),
     }
   }
 

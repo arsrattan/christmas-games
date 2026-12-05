@@ -280,6 +280,10 @@ export class Room {
       if (!s) continue
       s.emit('state', { role: 'player', ...pub, you: { id: p.id, name: p.name, heroId: p.heroId || null } })
     }
+    // re-sync when a pop-up card closes, so buttons that waited for it come alive
+    clearTimeout(this.holdTimer)
+    const hold = this.phase === 'game' ? this.game?.holdMs?.() || 0 : 0
+    if (hold > 0) { this.holdTimer = setTimeout(() => this.sync(), hold + 25); this.holdTimer.unref?.() }
   }
 
   /** This room's players, for the standalone join screen (which cards are taken). */

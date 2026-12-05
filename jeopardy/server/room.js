@@ -330,6 +330,7 @@ export class Room {
       case 'set-wager': return inGame ? g.setWager(payload.amount) : 'No game running'
       case 'open-buzzers': return inGame ? g.openBuzzers() : 'No game running'
       case 'pass': return inGame ? g.pass() : 'No game running'
+      case 'tune': return inGame ? g.tuneCmd(String(payload.cmd || '')) : 'No game running'
       case 'judge': return inGame ? g.judge(!!payload.correct) : 'No game running'
       case 'nobody': return inGame ? g.nobody() : 'No game running'
       case 'back-to-board': {
@@ -468,6 +469,10 @@ export class Room {
         },
       })
     }
+    // re-sync when a pop-up card closes, so buttons that waited for it come alive
+    clearTimeout(this.holdTimer)
+    const hold = this.phase === 'game' ? this.game?.holdMs?.() || 0 : 0
+    if (hold > 0) { this.holdTimer = setTimeout(() => this.sync(), hold + 25); this.holdTimer.unref?.() }
   }
 }
 

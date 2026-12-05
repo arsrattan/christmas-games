@@ -2,9 +2,10 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { stoneKey, STONE_KEYS } from './stones.js'
+import { resolveAudio } from '../../shared/media-files.js'
 
 // Question board loader. The board is a CSV (local file or a Google Sheet CSV export), either
-//   category,value,question,answer,stone,daily_double      (one row per clue), or
+//   category,value,question,answer,stone,daily_double,audio (one row per clue), or
 //   the Google Form responses layout                        (one row per person — see formToRows)
 // See jeopardy/README.md → "Questions CSV format". Nothing here ever throws to the
 // caller: problems come back as a human-readable `error` string next to whatever loaded.
@@ -48,7 +49,7 @@ export function parseCSV(text) {
 
 const TRUTHY = new Set(['yes', 'y', 'true', '1', 'x'])
 const normHeader = h => String(h || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
-const HEADER_ALIASES = { dailydouble: 'daily_double', dd: 'daily_double', clue: 'question' }
+const HEADER_ALIASES = { dailydouble: 'daily_double', dd: 'daily_double', clue: 'question', song: 'audio', clip: 'audio', tune: 'audio', audio_url: 'audio', audiourl: 'audio' }
 
 /**
  * Validate parsed rows into { categories, warnings }.
@@ -68,7 +69,7 @@ export function buildBoard(rows) {
       warnings: [`The header row is missing column(s): ${missing.join(', ')}. Expected: category,value,question,answer,stone,daily_double`],
     }
   }
-  const ci = col('category'), vi = col('value'), qi = col('question'), ai = col('answer'), di = col('daily_double'), si = col('stone')
+  const ci = col('category'), vi = col('value'), qi = col('question'), ai = col('answer'), di = col('daily_double'), si = col('stone'), ui = col('audio')
   const usedStones = new Set()
   const byKey = new Map() // lowercased name -> { name, clues }
   const order = []
@@ -97,6 +98,8 @@ export function buildBoard(rows) {
     if (stone && usedStones.has(stone)) warnings.push(`Row ${line}: the ${stone} Stone appears twice — the second holder would replace the first.`)
     if (stone) usedStones.add(stone)
     if (!answer && !stone) { warnings.push(`Row ${line} (${category} ${value}): no answer — skipped.`); continue }
+    const clip = resolveAudio(get(ui))
+    if (clip.error) warnings.push(`Row ${line} (${category} ${value}): audio ${clip.error}; the GM plays it by hand.`)
     const key = category.toLowerCase()
     if (!byKey.has(key)) {
       if (order.length >= MAX_CATEGORIES) { droppedCats.add(category); continue }
@@ -104,7 +107,7 @@ export function buildBoard(rows) {
       byKey.set(key, c)
       order.push(c)
     }
-    byKey.get(key).clues.push({ value, question, answer: answer || 'Room vote', stone, dailyDouble: !stone && TRUTHY.has(get(di).toLowerCase()) })
+    byKey.get(key).clues.push({ value, question, answer: answer || 'Room vote', stone, dailyDouble: !stone && TRUTHY.has(get(di).toLowerCase()), audio: clip.src || null })
   }
   if (droppedCats.size) {
     warnings.push(`Only ${MAX_CATEGORIES} categories fit on the board — ignored: ${[...droppedCats].join(', ')}.`)
