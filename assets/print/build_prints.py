@@ -430,6 +430,69 @@ h1 span {{ color:var(--holly); display:block; }}
 </div>{DECOR}"""
 
 
+def white_elephant_poster_html():
+    order = CORE_SET + EXTRA_SET
+    powers = "".join(
+        f"<div class='pw'><div class='who'><b style='color:{FACTION[BYNAME[n][2]]}'>{e(n)}</b><span>{e(BYNAME[n][4])}</span></div><p>{e(BYNAME[n][5])}</p></div>"
+        for n in order)
+    rulings = [
+        ("The Thing vs. Captain America", "Clobberin' Time can't be blocked. The Thing wins."),
+        ("Anyone vs. Phoenix", "Once Phoenix claims a gift, nobody can take it: not The Thing, not Mr. Fantastic, not the Snap."),
+        ("Spider-Man's double steal", "Only the gift he keeps counts toward its freeze."),
+        ("Gifts sent back to the tree", "From Thor or Cyclops: they sit opened. On your turn you may take one instead of opening a new gift."),
+        ("Vanish", "Lasts for the next 3 turns by anyone, not 3 of hers."),
+        ("Two powers at once", "First to announce goes first. Shield, Healing Factor and Dark Phoenix can only answer a steal right after it happens."),
+    ]
+    rows = "".join(f"<div class='rl'><b>{h}</b><span>{e(t)}</span></div>" for h, t in rulings)
+    return f"""<style>{BASE_CSS}
+html, body {{ width:1600px; height:2000px; }}
+.p {{ position:absolute; inset:60px; border:6px solid var(--holly); outline:2px solid var(--brass); outline-offset:-22px;
+  padding:90px 80px 52px; z-index:2; display:flex; flex-direction:column; gap:20px; }}
+.kick {{ font-size:26px; color:var(--brass); display:flex; justify-content:space-between; }}
+h1 {{ font-size:112px; line-height:.86; }}
+h1 span {{ color:var(--brass); display:block; }}
+.story {{ font-size:26px; line-height:1.42; max-width:1340px; }}
+.story em {{ color:var(--brass); font-style:normal; font-weight:700; }}
+.how {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:12px 36px; }}
+.how div {{ font-size:22px; line-height:1.36; color:var(--dim); }}
+.how b {{ display:block; font-family:Anton, sans-serif; text-transform:uppercase; font-size:28px; color:var(--ink); font-weight:400; }}
+.h2 {{ font-size:24px; color:var(--brass); }}
+.powers {{ display:grid; grid-template-columns:1fr 1fr; gap:10px 40px; }}
+.pw .who {{ display:flex; gap:12px; align-items:baseline; }}
+.pw .who b {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:26px; font-weight:400; }}
+.pw .who span {{ font-family:SpaceMono, monospace; font-size:17px; letter-spacing:.1em; text-transform:uppercase; color:var(--brass); }}
+.pw p {{ font-size:20px; line-height:1.32; margin-top:2px; }}
+.rulings {{ display:grid; grid-template-columns:1fr 1fr; gap:8px 40px; border-top:2px dashed var(--edge); padding-top:14px; }}
+.rl b {{ display:block; font-size:21px; color:var(--brass); }}
+.rl span {{ font-size:20px; line-height:1.32; color:var(--dim); }}
+.cup {{ display:flex; align-items:baseline; gap:20px; flex-wrap:wrap; border:3px solid var(--brass); padding:12px 22px; background:rgba(214,173,76,.08); }}
+.cup .mono {{ font-size:20px; color:var(--brass); }}
+.cup b {{ font-size:26px; }}
+.lights {{ left:-50px; top:28px; }}
+.holly-a {{ right:20px; bottom:20px; transform:scale(1.4); transform-origin:bottom right; }}
+.holly-b, .flake {{ display:none; }}
+</style>
+<div class="p">
+ <div class="kick mono"><span>Spotlight game · Gift exchange</span><span>Merry Doomsday</span></div>
+ <h1 class="display">White Elephant <span>with Superpowers</span></h1>
+ <div class="story">Doom has seized every present in the multiverse and piled them under one tree. The heroes have
+ one chance to take them back, and they don't intend to share. <em>Open, steal, and use your power at exactly the
+ wrong moment for everyone else.</em></div>
+ <div class="how">
+  <div><b>Bring</b>One wrapped gift for under the tree. Your invite has the budget.</div>
+  <div><b>Draw a number</b>From the hat when the game starts. Sit around the tree in order.</div>
+  <div><b>Your turn</b>Open a new gift, or steal one that's already open.</div>
+  <div><b>Stolen from?</b>Open a new gift or steal a different one. No stealing straight back.</div>
+  <div><b>Frozen</b>A gift's 3rd steal locks it to its owner. Only powers can move it.</div>
+  <div><b>No final swap</b>Player #1 doesn't get one. Iron Man's Snap is the last move.</div>
+ </div>
+ <div class="h2 mono">Superpowers · once per game · on the back of your character card</div>
+ <div class="powers">{powers}</div>
+ <div class="rulings">{rows}</div>
+ <div class="cup"><span class="mono">Santa Cup</span><b>No points. The gift is the prize.</b><span class="muted" style="font-size:20px;color:var(--dim)">Announce your power out loud, then hand your card to the host.</span></div>
+</div>{DECOR}"""
+
+
 def main():
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
@@ -461,6 +524,9 @@ def main():
         pp.set_content(civil_war_poster_html())
         pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
         pp.screenshot(path=os.path.join(HERE, "Civil_War_Poster_16x20.jpg"), type="jpeg", quality=92)
+        pp.set_content(white_elephant_poster_html())
+        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
+        pp.screenshot(path=os.path.join(HERE, "White_Elephant_Poster_16x20.jpg"), type="jpeg", quality=92)
         b.close()
     print(len(jobs), "prints")
 
