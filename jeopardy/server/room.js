@@ -3,6 +3,7 @@ import { saveSnapshot } from './persist.js'
 import { loadQuestions } from './questions.js'
 import { JeopardyGame } from './game.js'
 import { STONES } from './stones.js'
+import { heroById } from '../../shared/heroes.js'
 
 export const TITLE = (process.env.TITLE || 'Merry Doomsday').trim()
 
@@ -19,6 +20,11 @@ export const TEAM_COLORS = [
   '#3fb8b0', // ice
 ]
 
+// The next app of the night (Multiverse Face-Off). Phones get a hand-off link on the end screen.
+const FACEOFF_URL = (process.env.FACEOFF_URL || '').trim().replace(/\/+$/, '')
+const FACEOFF_CODE = (process.env.FACEOFF_CODE || 'FACE').trim().toUpperCase()
+const NEXT_GAME = FACEOFF_URL ? { title: 'Multiverse Face-Off', url: FACEOFF_URL, code: FACEOFF_CODE } : null
+
 const NAME_MAX = 20
 const TEAM_NAME_MAX = 24
 
@@ -27,7 +33,7 @@ export class Room {
   constructor(io, code) {
     this.io = io
     this.code = code
-    this.players = new Map() // id -> { id, name, teamId, connected, socketId }
+    this.players = new Map() // id -> { id, name, heroId, teamId, connected, socketId }
     this.teams = new Map() // id -> { id, name, color, leaderId, score, memberIds: [] (join order) }
     this.colorIndex = 0
     this.displays = new Set()
@@ -62,10 +68,11 @@ export class Room {
   addDisplay(socket) { this.displays.add(socket); socket.data.role = 'host' }
   addGM(socket) { this.gms.add(socket); socket.data.role = 'gm' }
 
-  addPlayer(socket, { playerId, name }) {
+  /** heroId: undefined keeps the stored hero, null clears it (caller has validated it). */
+  addPlayer(socket, { playerId, name, heroId }) {
     let p = this.players.get(playerId)
     if (!p) {
-      p = { id: playerId, name, teamId: null, connected: true, socketId: socket.id }
+      p = { id: playerId, name, heroId: null, teamId: null, connected: true, socketId: socket.id }
       this.players.set(playerId, p)
     }
     // a stale socket for the same phone (old tab) stops receiving updates
@@ -74,6 +81,34 @@ export class Room {
     p.socketId = socket.id
     socket.data.role = 'player'
     socket.data.playerId = playerId
+    const heroChanged = heroId !== undefined && heroId !== p.heroId
+    if (heroId !== undefined) p.heroId = heroId
+    this.autoTeam(p, heroChanged)
+  }
+
+  /**
+   * A hero card puts its holder on their faction's team: whenever they have no team, and in the
+   * lobby when they pick or change their hero. A re-hello with the same hero keeps any team the
+   * player or GM chose since. No matching team (custom TEAMS) → the player picks as usual.
+   */
+  autoTeam(p, heroChanged) {
+    const hero = heroById(p.heroId)
+    if (!hero) return
+    const hasTeam = p.teamId && this.teams.has(p.teamId)
+    if (hasTeam && !(this.phase === 'lobby' && heroChanged)) return
+    const faction = hero.faction.toLowerCase()
+    const team = this.teamList().find(t => t.name.trim().toLowerCase() === faction)
+    if (team) this.attachToTeam(p, team)
+  }
+
+  /** The other player already holding this hero, if any. */
+  heroHolder(heroId, playerId) {
+    if (!heroId) return null
+    return [...this.players.values()].find(p => p.id !== playerId && p.heroId === heroId) || null
+  }
+
+  roster() {
+    return [...this.players.values()].map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null }))
   }
 
   nameTaken(name, playerId) {
@@ -320,9 +355,10 @@ export class Room {
         leaderId: t.leaderId,
         score: t.score,
         members: t.memberIds.map(id => this.players.get(id)).filter(Boolean)
-          .map(m => ({ id: m.id, name: m.name, connected: m.connected })),
+          .map(m => ({ id: m.id, name: m.name, heroId: m.heroId || null, connected: m.connected })),
       })),
-      players: players.map(p => ({ id: p.id, name: p.name, teamId: p.teamId, connected: p.connected })),
+      players: players.map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, teamId: p.teamId, connected: p.connected })),
+      nextGame: NEXT_GAME,
       questions: {
         categories: this.questions.categories.map(c => c.name),
         clueCount: this.questions.categories.reduce((n, c) => n + c.clues.length, 0),
@@ -359,7 +395,7 @@ export class Room {
         role: 'player',
         ...pub,
         you: {
-          id: p.id, name: p.name, teamId: p.teamId, isLeader: !!team && team.leaderId === p.id,
+          id: p.id, name: p.name, heroId: p.heroId || null, teamId: p.teamId, isLeader: !!team && team.leaderId === p.id,
           vote: this.phase === 'game' && this.game ? this.game.playerVote(p.id) : null,
         },
       })

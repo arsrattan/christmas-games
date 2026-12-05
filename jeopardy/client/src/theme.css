@@ -244,6 +244,7 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 .team-card h3 { font-size: 1.3em; color: var(--team, var(--cream)); margin-bottom: .35em; overflow-wrap: anywhere; }
 .team-card ul { list-style: none; margin: 0; padding: 0; font-size: .95em; }
 .team-card li { padding: .08em 0; }
+.hero-tag { margin-left: .4em; color: var(--cream-dim); font-size: .8em; font-weight: 600; }
 .unassigned { margin-top: 1.2em; color: var(--cream-dim); font-size: .9em; }
 .empty-note { color: var(--cream-dim); font-size: 1.1em; }
 
@@ -405,6 +406,7 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 }
 .phone-head .who { font-weight: 900; }
 .phone-head .tm { color: var(--team, var(--cream-dim)); font-weight: 700; font-size: .95rem; }
+.phone-head .hero { color: var(--cream-dim); font-weight: 700; font-size: .8rem; }
 .phone-head .score { margin-left: auto; font-family: var(--display); font-weight: 900; font-size: 1.6rem; color: var(--gold); }
 
 .team-option {
@@ -605,3 +607,6 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 @media (prefers-reduced-motion: reduce) {
   .lights, .stone-screen .gem { animation: none; }
 }
+
+/* hand-off link to the next app on the phone end screen */
+a.btn.next-game { display: block; text-decoration: none; text-align: center; margin-top: 8px; }

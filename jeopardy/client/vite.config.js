@@ -9,6 +9,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5174,
+    // shared/ (hero list + picker) lives at the repo root, outside this Vite root
+    fs: { allow: [fileURLToPath(new URL('../..', import.meta.url))] },
     proxy: {
       '/socket.io': { target: 'http://localhost:3002', ws: true },
       '/api': 'http://localhost:3002',

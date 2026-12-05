@@ -10,12 +10,18 @@ reskinned: Infinity Stones replace Daily Doubles.
 |---|---|---|
 | `/host` | TV | Board, clues, stone votes, scores, who holds each stone. Public info only. |
 | `/gm` | Game master | Sees answers and live vote counts, opens buzzers, judges, awards stones, fixes scores. |
-| `/` | Phones | Join with room code + name, tap a faction, buzz, vote. |
+| `/` | Phones | Join with room code + name + character card, buzz, vote. |
+| `/api/roster` | Other apps | `{ code, players: [{ id, name, heroId }] }`, CORS open. Multiverse Face-Off imports tonight's logins from here. |
 
 ## How a game runs
 
-1. Phones join and tap **Avengers**, **X-Men** or **Fantastic Four** (the factions on their character
-   cards). The first person on a team is its leader and picks clues; anyone can buzz.
+1. Phones join with the room code, their name and **the character card they were dealt** (cards someone
+   else already claimed are hidden; each card can be claimed once). The card's faction puts them straight
+   on the **Avengers**, **X-Men** or **Fantastic Four** team; in the lobby, picking a different card moves
+   them to its faction, and the GM can still move anyone. "I didn't get a card" players tap a team as
+   before. The first person on a team is its leader and picks clues; anyone can buzz. The phone shows
+   the hero and its power; the TV lobby and GM console show each player's hero after their name.
+   This is the one login of the night: the hero list lives in `shared/heroes.js` (`npm run heroes:check`).
 2. GM taps **Start game**. A random team picks first.
 3. **Normal clue:** GM reads it, taps **Open buzzers**, the first buzz answers out loud, GM taps
    Correct (+value, that team picks next) or Wrong (−half value, team locked out, buzzers reopen).
@@ -34,6 +40,8 @@ reskinned: Infinity Stones replace Daily Doubles.
    | Soul (orange) | A player you love on the other team takes two shots |
 
 5. When the board is cleared (or GM taps **End game now**), the TV shows the standings and every stone holder.
+   If `FACEOFF_URL` is set, every phone also gets a **Next game: Multiverse Face-Off →** button that
+   carries the same login over (`?code=…&pid=…&name=…&hero=…`).
 
 ## The board
 
@@ -63,20 +71,23 @@ Before and After,200,Most likely to mess up installing IKEA furniture...,Room vo
 | `QUESTIONS_CSV` | `jeopardy/content/questions.csv` | |
 | `SHEET_CSV_URL` | (none) | Google Sheet CSV, tried before the file |
 | `DAILY_DOUBLES` | `0` | Classic Daily Doubles, if you want them too (never on a stone tile) |
-| `STATE_FILE` | `jeopardy/.data/state.json` | Players, teams, scores and stones survive a server restart |
+| `STATE_FILE` | `jeopardy/.data/state.json` | Players (with their hero), teams, scores and stones survive a server restart |
+| `FACEOFF_URL` | (none) | Base URL of Multiverse Face-Off (trailing slash optional). Turns on the phones' hand-off button |
+| `FACEOFF_CODE` | `FACE` | Face-Off room code passed in the hand-off link |
 
 ## Files
 
 ```
 server/index.js      Express + Socket.IO, serves client/dist
-server/room.js       players, teams (seeded factions), stones, actions, state sync
+server/room.js       players (+ hero card), teams (seeded factions, hero auto-join), stones, actions, state sync
 server/game.js       Jeopardy engine: clue → buzz → judge, and the stone vote stage
 server/stones.js     the six stones, colors and Civil War powers
 server/questions.js  CSV / Google Sheet loader
 server/persist.js    crash-insurance snapshot
 client/src/          Host.jsx (TV), GM.jsx, Player.jsx (phones), theme.css
+../shared/           hero cards (heroes.js) and the phone HeroPicker, shared with Face-Off
 client/public/photos original holiday illustrations shown on the TV; drop in more images any time
-test/smoke.js        full simulated game: npm run jeopardy:smoke
+test/smoke.js        hero login checks + full simulated game: npm run jeopardy:smoke
 ```
 
 The answer to the active clue is never sent to the TV or phones before the reveal, and vote counts
