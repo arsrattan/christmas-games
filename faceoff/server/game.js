@@ -296,16 +296,17 @@ export class FaceoffGame {
   }
 
   /** Everything clients may see. The deck's contents never leave the server. */
-  publicState(nameOf, connectedOf) {
+  publicState(nameOf, connectedOf, heroOf = () => null) {
     const f = this.faceoff
     const side = (pid, other) => {
       const s = this.seatOf(pid), o = this.seatOf(other)
       const mine = this.top(s), theirs = this.top(o)
-      return { id: pid, name: nameOf(pid), symbol: mine?.symbol, category: mine?.category, mustName: theirs?.category }
+      return { id: pid, name: nameOf(pid), heroId: heroOf(pid), symbol: mine?.symbol, category: mine?.category, mustName: theirs?.category }
     }
     const seats = this.seats.map((s, i) => ({
       id: s.playerId,
       name: nameOf(s.playerId),
+      heroId: heroOf(s.playerId),
       connected: connectedOf(s.playerId),
       seat: i,
       showing: this.showing(s),

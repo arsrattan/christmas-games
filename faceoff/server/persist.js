@@ -2,6 +2,7 @@ import fs from 'fs'
 import path from 'path'
 import { REPO_ROOT } from './cards.js'
 import { FaceoffGame } from './game.js'
+import { cleanHeroId } from '../../shared/heroes.js'
 
 // Crash insurance: players (in seat order) and the whole game (deck, piles, won cards) are
 // snapshotted (debounced, atomic rename) on every sync and restored on boot. A restored game
@@ -26,7 +27,7 @@ function snapshotOf(room) {
     joinSeq: room.joinSeq,
     gamesStarted: room.gamesStarted,
     rev: room.rev,
-    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, joinedAt: p.joinedAt })),
+    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, joinedAt: p.joinedAt })),
     game: room.game ? room.game.toJSON() : null,
   }
 }
@@ -80,7 +81,7 @@ export function loadSnapshot(room) {
   for (const p of snap.players) {
     if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') continue
     const joinedAt = Number.isInteger(p.joinedAt) ? p.joinedAt : ++seq
-    room.players.set(p.id, { id: p.id, name: p.name.slice(0, 20), connected: false, socketId: null, joinedAt })
+    room.players.set(p.id, { id: p.id, name: p.name.slice(0, 20), heroId: cleanHeroId(p.heroId) || null, connected: false, socketId: null, joinedAt })
   }
   room.joinSeq = Math.max(Number(snap.joinSeq) || 0, ...[...room.players.values()].map(p => p.joinedAt), 0)
   room.gamesStarted = Number(snap.gamesStarted) || 0
