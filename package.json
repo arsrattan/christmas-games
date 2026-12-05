@@ -1,0 +1,30 @@
+{
+  "name": "christmas-games",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Avengers: Merry Doomsday — Christmas party games and printables",
+  "scripts": {
+    "jeopardy:dev": "concurrently -k \"node jeopardy/server/index.js\" \"vite jeopardy/client\"",
+    "jeopardy:build": "vite build jeopardy/client",
+    "jeopardy:start": "node jeopardy/server/index.js",
+    "jeopardy:smoke": "node jeopardy/test/smoke.js",
+    "build": "npm run jeopardy:build",
+    "start": "npm run jeopardy:start"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "socket.io": "^4.7.5"
+  },
+  "devDependencies": {
+    "@fontsource/anton": "^5.1.0",
+    "@fontsource/manrope": "^5.1.0",
+    "@fontsource/space-mono": "^5.1.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "concurrently": "^9.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "socket.io-client": "^4.7.5",
+    "vite": "^5.4.0"
+  }
+}

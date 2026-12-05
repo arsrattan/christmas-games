@@ -1,0 +1,7 @@
+node_modules/
+jeopardy/client/dist/
+jeopardy/.data/
+.DS_Store
+*.log
+.env
+__pycache__/

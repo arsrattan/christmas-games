@@ -1,0 +1,83 @@
+# MCU Jeopardy: Merry Doomsday
+
+Team Jeopardy for a living room. The TV shows the board, the game master (GM) runs it from a phone,
+and everyone buzzes in from their own phone. Ported from the F-Town Friendsgiving module and
+reskinned: Infinity Stones replace Daily Doubles.
+
+## Views
+
+| URL | Who | What |
+|---|---|---|
+| `/host` | TV | Board, clues, stone votes, scores, who holds each stone. Public info only. |
+| `/gm` | Game master | Sees answers and live vote counts, opens buzzers, judges, awards stones, fixes scores. |
+| `/` | Phones | Join with room code + name, tap a faction, buzz, vote. |
+
+## How a game runs
+
+1. Phones join and tap **Avengers**, **X-Men** or **Fantastic Four** (the factions on their character
+   cards). The first person on a team is its leader and picks clues; anyone can buzz.
+2. GM taps **Start game**. A random team picks first.
+3. **Normal clue:** GM reads it, taps **Open buzzers**, the first buzz answers out loud, GM taps
+   Correct (+value, that team picks next) or Wrong (−half value, team locked out, buzzers reopen).
+4. **Infinity Stone tile:** one per category. It looks like any other tile until it's picked. The TV
+   shows a "Most likely to…" prompt about the picking team. Everyone *else* votes on their phones for
+   one person on that team. GM taps **Close vote and award** (or taps a name to break a tie). The winner
+   holds the stone and their team gets the tile's points. Stones carry into Civil War:
+
+   | Stone | Civil War power |
+   |---|---|
+   | Space (blue) | Teleport your remaining cups wherever you'd like |
+   | Mind (yellow) | Coerce one player from the opposing team to join your team |
+   | Reality (red) | Blindfold any player for five shots |
+   | Power (purple) | Cups not touching other cups are islands, worth triple |
+   | Time (green) | Put back 3 cups the opposing team already made |
+   | Soul (orange) | A player you love on the other team takes two shots, any time |
+
+5. When the board is cleared (or GM taps **End game now**), the TV shows the standings and every stone holder.
+
+## The board
+
+`content/questions.csv`:
+
+```
+category,value,question,answer,stone
+Road to Doomsday,100,This Oscar winner returns to the MCU to play Doctor Doom...,Who is Robert Downey Jr.?,
+Before and After,200,Most likely to mess up installing IKEA furniture...,Room vote,Mind
+```
+
+- `stone` is one of `Space, Mind, Reality, Power, Time, Soul`. Stone rows don't need an answer.
+- Up to 12 categories × 5 clues (100–500). The shipped board is 6 × 5 with one stone per category.
+- **Name That Tune:** the clue just says "Name that tune"; the answer (song and artist) is on the GM
+  console, and the GM plays the intro from their own phone or speaker.
+- Edit the file and tap **Reload questions** in the GM lobby, or point `SHEET_CSV_URL` at a Google
+  Sheet with the same columns (File → Share → Publish to web → CSV) to edit from your phone.
+
+## Settings (env)
+
+| Var | Default | |
+|---|---|---|
+| `PORT` | `3002` | |
+| `ROOM_CODE` | `DOOM` | |
+| `TITLE` | `Merry Doomsday` | Shown on the server log; the TV title mark is fixed |
+| `TEAMS` | `Avengers:#d0433b,X-Men:#e7b93c,Fantastic Four:#4a9fe8` | Teams that exist from the start. `TEAMS=` (empty) lets players create their own. |
+| `QUESTIONS_CSV` | `jeopardy/content/questions.csv` | |
+| `SHEET_CSV_URL` | (none) | Google Sheet CSV, tried before the file |
+| `DAILY_DOUBLES` | `0` | Classic Daily Doubles, if you want them too (never on a stone tile) |
+| `STATE_FILE` | `jeopardy/.data/state.json` | Players, teams, scores and stones survive a server restart |
+
+## Files
+
+```
+server/index.js      Express + Socket.IO, serves client/dist
+server/room.js       players, teams (seeded factions), stones, actions, state sync
+server/game.js       Jeopardy engine: clue → buzz → judge, and the stone vote stage
+server/stones.js     the six stones, colors and Civil War powers
+server/questions.js  CSV / Google Sheet loader
+server/persist.js    crash-insurance snapshot
+client/src/          Host.jsx (TV), GM.jsx, Player.jsx (phones), theme.css
+client/public/photos original holiday illustrations shown on the TV; drop in more images any time
+test/smoke.js        full simulated game: npm run jeopardy:smoke
+```
+
+The answer to the active clue is never sent to the TV or phones before the reveal, and vote counts
+stay on the GM console until the stone is awarded.

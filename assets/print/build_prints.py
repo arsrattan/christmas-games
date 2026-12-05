@@ -1,0 +1,351 @@
+"""Render Merry Doomsday cards as 4x6 (1800x1200 px @ 300 dpi) JPGs for CVS photo printing."""
+import json, os, random, html, shutil
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, "cvs_prints")
+FONTS = os.path.join(HERE, "fonts")
+
+# Popularity order, most to least.
+CHARS = [
+    ("Iron Man", "Tony Stark", "Avengers", "Democrat", "The Snap", "After the final turn, swap your gift with anyone's, even a frozen one."),
+    ("Spider-Man", "Peter Parker", "Avengers", "Democrat", "Web-Sling", "Steal twice in one turn. Keep the gift you like better; the other goes back to its owner."),
+    ("Captain America", "Steve Rogers", "Avengers", "Republican", "Shield", "Block one steal of your gift. The thief has to pick a different move."),
+    ("Thor", "Odinson", "Avengers", "Floater", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
+    ("Hulk", "Bruce Banner", "Avengers", "Republican", "Smash", "Unwrap two gifts at once and keep one. The other goes back to the pile, opened."),
+    ("Wolverine", "Logan", "X-Men", "Republican", "Healing Factor", "Steal your gift right back, ignoring the no-steal-back rule."),
+    ("Mr. Fantastic", "Reed Richards", "Fantastic Four", "Democrat", "Elastic Reach", "Steal a frozen gift."),
+    ("Professor X", "Charles Xavier", "X-Men", "Democrat", "Telepathy", "Peek inside any unopened gift before choosing."),
+    ("Phoenix", "Jean Grey", "X-Men", "Democrat", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included. It's untouchable for the rest of the game, even by the Snap."),
+    ("Cyclops", "Scott Summers", "X-Men", "Republican", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
+    ("The Thing", "Ben Grimm", "Fantastic Four", "Republican", "Clobberin' Time", "Make one steal that no power can block, dodge, or undo."),
+    ("Gambit", "Remy LeBeau", "X-Men", "Floater", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
+    ("Human Torch", "Johnny Storm", "Fantastic Four", "Republican", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
+    ("Invisible Woman", "Sue Storm", "Fantastic Four", "Democrat", "Vanish", "Your gift can't be stolen for the next 3 turns."),
+    ("Sentry", "Bob Reynolds", "Thunderbolts", "Floater", "The Void", "Erase any opened gift from its owner, who must open a new one. The erased gift sits in the center; the next player may take it instead of opening."),
+]
+BYNAME = {c[0]: c for c in CHARS}
+
+CONTRACTS = [
+    ("say", "Moist"), ("say", "Daddy"), ("say", "Nipple"), ("say", "Thicc"), ("say", "Yeehaw"),
+    ("say", "Bazinga"), ("say", "Booty"), ("say", "Diarrhea"), ("say", "Wiener"), ("say", "Horny"),
+    ("say", "Boobs"), ("say", "Balls"), ("say", "That's what she said"),
+    ("do", "Fart on someone (a fake with sound effects counts)"), ("do", "Twerk"), ("do", "Moonwalk"), ("do", "Give you a piggyback ride"),
+    ("do", "Sit on someone's lap"), ("do", "Sniff your armpit"), ("do", "Try to lick their own elbow"),
+    ("do", "Take a duck-face selfie with you"), ("do", "Sing a line in full opera voice"),
+    ("do", "Drink from a cup with no hands"), ("do", "Feed you a bite of food"),
+    ("do", "Talk in a British accent for a full sentence"), ("do", "Flex and kiss their own bicep"),
+]
+
+# Dealt at the door: 01–11 to everyone, 12–13 held back for late arrivals (keeps factions even).
+CORE_SET = ["Iron Man", "Spider-Man", "Captain America", "Thor",
+            "Wolverine", "Professor X", "Phoenix", "Cyclops",
+            "The Thing", "Human Torch", "Mr. Fantastic"]
+EXTRA_SET = ["Invisible Woman", "Gambit"]
+
+FACTION = {"Avengers": "#C0392F", "Fantastic Four": "#5AA9E6", "X-Men": "#E7B93C"}
+e = html.escape
+
+import math
+def _lights():
+    bulbs = []
+    cols = ["#D0504B", "#D2A949", "#4FA36B", "#5AA9E6", "#F1EBDA"]
+    pts = []
+    for i in range(0, 41):
+        x = 20 + i * 41.5
+        y = 30 + 26 * (1 - math.cos((i % 8) / 8 * 2 * math.pi)) / 2
+        pts.append((x, y))
+    path = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    for i, (x, y) in enumerate(pts):
+        if i % 2: continue
+        c = cols[(i // 2) % len(cols)]
+        bulbs.append(f'<rect x="{x-5:.1f}" y="{y-2:.1f}" width="10" height="9" fill="#556B5C"/>'
+                     f'<ellipse cx="{x:.1f}" cy="{y+20:.1f}" rx="10" ry="15" fill="{c}"/>'
+                     f'<ellipse cx="{x:.1f}" cy="{y+20:.1f}" rx="22" ry="26" fill="{c}" opacity=".18"/>')
+    return (f'<svg class="lights" viewBox="0 0 1700 110" width="1700" height="110">'
+            f'<path d="{path}" stroke="#556B5C" stroke-width="3" fill="none"/>{"".join(bulbs)}</svg>')
+
+def _holly(rot=0):
+    leaf = "M0,0 C20,-18 40,-14 52,-34 C58,-18 74,-16 86,-24 C80,-6 92,4 104,2 C88,16 70,12 60,24 C48,14 26,18 0,0 Z"
+    return (f'<svg class="holly" viewBox="-110 -110 220 220" width="230" height="230" style="transform:rotate({rot}deg)">'
+            f'<path d="{leaf}" fill="#2F7A4B" stroke="#1E5233" stroke-width="3" transform="rotate(-20)"/>'
+            f'<path d="{leaf}" fill="#3B8F58" stroke="#1E5233" stroke-width="3" transform="rotate(200) scale(1,-1)"/>'
+            f'<path d="{leaf}" fill="#2F7A4B" stroke="#1E5233" stroke-width="3" transform="rotate(95)"/>'
+            f'<circle cx="-6" cy="-8" r="14" fill="#C8423F"/><circle cx="14" cy="4" r="14" fill="#D0504B"/>'
+            f'<circle cx="-4" cy="16" r="14" fill="#B83A37"/>'
+            f'<circle cx="-10" cy="-12" r="4" fill="#fff" opacity=".6"/></svg>')
+
+def _flake(x, y, size, op):
+    arms = "".join(f'<g transform="rotate({a})"><line x1="0" y1="0" x2="0" y2="-40" />'
+                   f'<line x1="0" y1="-24" x2="-10" y2="-34"/><line x1="0" y1="-24" x2="10" y2="-34"/></g>'
+                   for a in range(0, 360, 60))
+    return (f'<svg class="flake" style="left:{x}px;top:{y}px;opacity:{op}" viewBox="-45 -45 90 90" '
+            f'width="{size}" height="{size}"><g stroke="#F1EBDA" stroke-width="4" stroke-linecap="round">{arms}</g></svg>')
+
+DECOR = (_lights()
+         + '<div class="holly-a">' + _holly(0) + '</div>'
+         + '<div class="holly-b">' + _holly(180) + '</div>'
+         + _flake(1420, 860, 70, .16) + _flake(1560, 980, 46, .12) + _flake(760, 900, 54, .10)
+         + _flake(1640, 760, 38, .14) + _flake(230, 990, 40, .08))
+DECOR_CSS = """
+.lights { position:absolute; left:50px; top:22px; z-index:3; }
+.holly-a { position:absolute; right:22px; bottom:20px; z-index:3; }
+.holly-b { position:absolute; left:14px; bottom:24px; z-index:3; transform:scale(.62); transform-origin:bottom left; }
+.flake { position:absolute; z-index:1; }
+"""
+
+import base64
+def _b64(f): return base64.b64encode(open(os.path.join(FONTS, f), "rb").read()).decode()
+A, SM, SMB = _b64("Anton-Regular.ttf"), _b64("SpaceMono-Regular.ttf"), _b64("SpaceMono-Bold.ttf")
+BASE_CSS = f"""
+@font-face {{ font-family: Anton; src: url(data:font/ttf;base64,{A}); }}
+@font-face {{ font-family: SpaceMono; src: url(data:font/ttf;base64,{SM}); }}
+@font-face {{ font-family: SpaceMono; font-weight: 700; src: url(data:font/ttf;base64,{SMB}); }}
+:root {{ --ground:#0F1E18; --plate:#172B22; --edge:#35503F; --brass:#D2A949; --holly:#D0504B; --ink:#F1EBDA; --dim:#AEB6A8; }}
+* {{ box-sizing: border-box; margin: 0; }}
+html, body {{ width: 1800px; height: 1200px; overflow: hidden; }}
+body {{ background: var(--ground); color: var(--ink); font-family: Inter, sans-serif;
+  background-image: radial-gradient(circle at 50% -20%, rgba(210,169,73,.18), transparent 60%),
+  repeating-linear-gradient(135deg, rgba(255,255,255,.025) 0 3px, transparent 3px 14px); }}
+.mono {{ font-family: SpaceMono, monospace; letter-spacing: .14em; text-transform: uppercase; }}
+.display {{ font-family: Anton, Impact, sans-serif; text-transform: uppercase; line-height: .95; }}
+"""
+
+
+def char_html(guest, ch):
+    name, real, fac, side, pname, ptext = ch
+    acc = FACTION[fac]
+    side_txt = "Floater" if side == "Floater" else f"Team {side}"
+    extra = " In Civil War you join whichever side is short." if side == "Floater" else ""
+    nsize = 190 if len(name) <= 9 else (150 if len(name) <= 12 else 125)
+    psize = 110 if len(pname) <= 12 else (88 if len(pname) <= 17 else 74)
+    return f"""<style>{BASE_CSS}
+.card {{ position:absolute; inset:70px; border:5px solid {acc}; outline:2px solid var(--brass); outline-offset:-20px;
+  display:grid; grid-template-columns: minmax(0,1.12fr) minmax(0,1fr); }}
+.left, .right {{ min-width:0; }}
+.left {{ padding:70px 60px 60px 70px; display:flex; flex-direction:column; border-right:3px dashed var(--edge); }}
+.right {{ padding:70px 70px 60px 60px; display:flex; flex-direction:column; background:rgba(0,0,0,.18); }}
+.top {{ display:flex; justify-content:space-between; font-size:30px; color:var(--brass); }}
+.lbl {{ font-size:28px; color:var(--dim); margin-top:44px; }}
+.blank {{ height:72px; border-bottom:3px solid var(--edge); width:78%; margin-top:6px; }}
+{DECOR_CSS}
+.name {{ font-size:{nsize}px; color:{acc}; margin-top:24px; filter:brightness(1.12); }}
+.real {{ font-size:40px; color:var(--dim); margin-top:14px; }}
+.chips {{ margin-top:auto; margin-left:40px; display:flex; gap:40px; white-space:nowrap; border-top:2px solid var(--brass); padding-top:26px; }}
+.chip b {{ display:block; font-size:44px; font-weight:700; margin-top:4px; }}
+.chip span {{ font-size:24px; color:var(--dim); }}
+.pname {{ font-size:{psize}px; color:var(--brass); margin-top:40px; }}
+.ptext {{ font-size:46px; line-height:1.3; margin-top:30px; }}
+.foot {{ margin-top:auto; margin-right:150px; font-size:31px; line-height:1.4; color:var(--dim); border-top:2px solid var(--edge); padding-top:22px; }}
+</style>
+<div class="card" style="z-index:2">
+ <div class="left">
+  <div class="top mono"><span>Merry Doomsday</span><span>Holiday 2026</span></div>
+  <div class="lbl mono">Agent</div><div class="blank"></div>
+  <div class="name display">{e(name)}</div><div class="real">{e(real)}</div>
+  <div class="chips">
+   <div class="chip"><span class="mono">Faction</span><b>{fac}</b></div>
+   <div class="chip"><span class="mono">Civil War</span><b>{side_txt}</b></div>
+  </div>
+ </div>
+ <div class="right">
+  <div class="top mono"><span>Superpower</span><span style="color:var(--holly)">Once per game</span></div>
+  <div class="pname display">{e(pname)}</div>
+  <div class="ptext">{e(ptext)}</div>
+  <div class="foot">White Elephant only. Announce it out loud, then hand this card to the host.{extra}</div>
+ </div>
+</div>{DECOR}"""
+
+
+def contract_half(kind, text):
+    verb = "Get your target to say" if kind == "say" else "Get your target to"
+    tag = "Say it" if kind == "say" else "Do it"
+    shown = f"&ldquo;{e(text)}&rdquo;" if kind == "say" else e(text)
+    n = len(text)
+    size = 150 if n <= 8 else (118 if n <= 14 else (96 if n <= 22 else 80))
+    rule = ("You can't ask them to say it or make them read it. Trick them."
+            if kind == "say" else
+            "You can ask once. If they say no, that door is closed: find another way. Never reveal the contract. It has to happen in front of you.")
+    return f"""<div class="half">
+  <div class="top mono"><span>Latverian Contract</span><span class="tag">{tag}</span></div>
+  <div class="who">Your target is the name on the envelope.</div>
+  <div class="lbl mono">{verb}</div>
+  <div class="word display">{shown}</div>
+  <div class="rule">{rule}</div>
+  <div class="steps">When it happens: <b>&ldquo;Doom sends his regards.&rdquo;</b> Show this card. They drink and hand you their envelope. Their contract is now yours.</div>
+</div>"""
+
+
+def contract_html(a, b):
+    return f"""<style>{BASE_CSS}
+.wrap {{ position:absolute; inset:0; display:grid; grid-template-columns:1fr 1fr; }}
+.half {{ margin:60px; border:5px solid var(--brass); outline:2px solid var(--edge); outline-offset:-18px;
+  padding:56px 50px 48px; display:flex; flex-direction:column; }}
+.cut {{ position:absolute; left:900px; top:0; bottom:0; border-left:3px dashed #5E7466; }}
+.top {{ display:flex; justify-content:space-between; font-size:24px; color:var(--brass); }}
+.tag {{ color:var(--ground); background:var(--holly); padding:2px 12px; letter-spacing:.12em; }}
+.who {{ font-size:32px; color:var(--dim); margin-top:36px; line-height:1.3; }}
+.lbl {{ font-size:24px; color:var(--dim); margin-top:36px; }}
+.word {{ color:var(--holly); margin-top:14px; font-size:VAR; }}
+.rule {{ font-size:30px; line-height:1.35; margin-top:28px; }}
+.steps {{ margin-top:auto; font-size:27px; line-height:1.4; color:var(--dim); border-top:2px solid var(--edge); padding-top:20px; }}
+.steps b {{ color:var(--ink); }}
+</style><div class="wrap">{a}{b}</div><div class="cut"></div>"""
+
+
+def sized(half_html, text):
+    n = len(text)
+    size = 150 if n <= 8 else (118 if n <= 14 else (92 if n <= 22 else 76))
+    return half_html.replace('class="word display"', f'class="word display" style="font-size:{size}px"')
+
+
+def rules_html():
+    items = [
+        ("The draw", "At 7:30, write your name on a sealed envelope and drop it in the bowl. Everyone draws one. Draw yourself? Draw again."),
+        ("Your contract", "The name on the envelope is your target. Say it: you can't ask them to say it. Do it: you can ask once."),
+        ("The kill", "When it happens, say \"Doom sends his regards\" within 10 seconds and show the card. They drink and hand you their envelope."),
+        ("The fallen", "Add your name to Doom's Ledger. You still play every other game."),
+        ("False alarm", "Call a kill that didn't happen? You drink."),
+        ("Full circle", "Inherit your own name? You've cleared your corner of the multiverse. You're safe."),
+        ("Late arrival", "Take any living player's envelope. They get a fresh one with your name on it."),
+        ("Endgame", "Hunting stops at Ornament Judging. +1 per kill, +5 to everyone still alive."),
+    ]
+    rows = "".join(f"<div class='r'><b>{h}</b><span>{e(t)}</span></div>" for h, t in items)
+    return f"""<style>{BASE_CSS}
+.card {{ position:absolute; inset:70px; border:5px solid var(--holly); outline:2px solid var(--brass); outline-offset:-20px; padding:60px 80px; }}
+.top {{ display:flex; justify-content:space-between; font-size:28px; color:var(--brass); }}
+h1 {{ font-size:110px; margin-top:20px; }}
+.grid {{ display:grid; grid-template-columns:1fr 1fr; gap:26px 70px; margin-top:30px; }}
+.r b {{ display:block; font-size:34px; color:var(--brass); }}
+.r span {{ display:block; font-size:28px; line-height:1.35; color:var(--ink); margin-top:4px; }}
+.note {{ position:absolute; left:80px; right:80px; bottom:52px; font-size:26px; color:var(--dim); }}
+</style>
+<div class="card">
+ <div class="top mono"><span>Assassin · House rules</span><span>Merry Doomsday</span></div>
+ <h1 class="display">Doom's Contracts</h1>
+ <div class="grid">{rows}</div>
+ <div class="note">Nobody has to do anything they're not into. A no just means find another way.</div>
+</div>"""
+
+
+def pair_html(say, do):
+    def side(kind, text):
+        tag = "Say it" if kind == "say" else "Do it"
+        verb = "Get them to say" if kind == "say" else "Get them to"
+        shown = f"&ldquo;{e(text)}&rdquo;" if kind == "say" else e(text)
+        n = len(text)
+        size = 170 if n <= 8 else (124 if n <= 14 else (100 if n <= 22 else 86))
+        rule = ("You can't ask them to say it or make them read it."
+                if kind == "say" else
+                "You can ask once. If they say no, find another way.")
+        return f"""<div class="opt"><div class="tag mono">{tag}</div><div class="lbl mono">{verb}</div>
+        <div class="word display" style="font-size:{size}px">{shown}</div><div class="rule">{rule}</div></div>"""
+    return f"""<style>{BASE_CSS}
+.card {{ position:absolute; inset:60px; border:5px solid var(--brass); outline:2px solid var(--edge); outline-offset:-18px;
+  padding:56px 64px 46px; display:flex; flex-direction:column; z-index:2; }}
+.top {{ display:flex; justify-content:space-between; font-size:26px; color:var(--brass); }}
+.who {{ font-size:36px; margin-top:24px; }}
+.who b {{ color:var(--brass); }}
+.opts {{ display:grid; grid-template-columns:1fr auto 1fr; gap:40px; margin-top:26px; flex:1; }}
+.or {{ align-self:center; font-family:Anton, sans-serif; font-size:56px; color:var(--dim); }}
+.opt {{ min-width:0; border-top:3px solid var(--holly); padding-top:20px; }}
+.tag {{ display:inline-block; font-size:22px; color:var(--ground); background:var(--holly); padding:2px 12px; }}
+.lbl {{ font-size:22px; color:var(--dim); margin-top:20px; }}
+.word {{ color:var(--holly); margin-top:10px; }}
+.rule {{ font-size:32px; line-height:1.35; color:var(--dim); margin-top:22px; }}
+.steps {{ font-size:28px; line-height:1.4; color:var(--dim); border-top:2px solid var(--edge); padding-top:18px; }}
+.steps b {{ color:var(--ink); }}
+{DECOR_CSS}
+.lights {{ left:50px; top:12px; }}
+</style>
+<div class="card">
+ <div class="top mono"><span>Latverian Contract</span><span>Eyes only · Merry Doomsday</span></div>
+ <div class="who">Your target is the name on the envelope. Pull off <b>either one</b>.</div>
+ <div class="opts">{side("say", say)}<div class="or">OR</div>{side("do", do)}</div>
+ <div class="steps">When it happens: <b>&ldquo;Doom sends his regards.&rdquo;</b> Show this card. They drink and hand you their envelope. Their contract is now yours.</div>
+</div>{DECOR.replace('<div class="holly-b">', '<div class="holly-b" hidden>')}"""
+
+
+def poster_html():
+    steps = [
+        ("01", "The draw", "At 7:30, everyone writes their name on a sealed envelope and drops it in the bowl. Draw one. Draw yourself? Draw again."),
+        ("02", "Your contract", "The name on the envelope is your target. Inside are two ways to take them out: something to make them SAY, or something to make them DO. Pull off either one."),
+        ("03", "Say it", "You can't ask them to say it, and you can't make them read it. Trick them."),
+        ("04", "Do it", "You can ask once. If they say no, that door is closed. It has to happen in front of you."),
+        ("05", "The kill", "The moment it happens, say “Doom sends his regards” and show your card. Miss the 10-second window and it doesn't count."),
+        ("06", "The fallen", "Drink. Hand over your envelope: your target is now theirs. Sign Doom's Ledger. You still play every other game."),
+    ]
+    more = [
+        ("False alarm", "Call a kill that didn't happen? You drink."),
+        ("Full circle", "Inherit your own name? Your corner of the multiverse is clear. You're safe."),
+        ("Late arrival", "Take any living player's envelope. They get a fresh one with your name on it."),
+        ("Endgame", "Hunting stops at Ornament Judging. +1 per kill. +5 to everyone still standing."),
+    ]
+    rows = "".join(f"<div class='st'><div class='n display'>{n}</div><div><h3>{h}</h3><p>{e(t)}</p></div></div>" for n, h, t in steps)
+    side = "".join(f"<div class='m'><h4 class='mono'>{h}</h4><p>{e(t)}</p></div>" for h, t in more)
+    return f"""<style>{BASE_CSS}
+html, body {{ width:1600px; height:2000px; }}
+.p {{ position:absolute; inset:60px; border:6px solid var(--holly); outline:2px solid var(--brass); outline-offset:-22px; padding:96px 90px 64px; z-index:2; display:flex; flex-direction:column; }}
+.kick {{ font-size:30px; color:var(--brass); display:flex; justify-content:space-between; }}
+h1 {{ font-size:160px; margin-top:16px; }}
+h1 span {{ color:var(--brass); display:block; }}
+.sub {{ font-size:36px; color:var(--dim); margin-top:24px; max-width:1200px; line-height:1.35; }}
+.grid {{ display:grid; grid-template-columns:1.6fr 1fr; gap:64px; margin-top:44px; }}
+.st {{ display:grid; grid-template-columns:100px 1fr; gap:20px; padding:16px 0; border-top:2px solid var(--edge); }}
+.n {{ font-size:72px; color:var(--holly); }}
+h3 {{ font-size:38px; color:var(--ink); }}
+.st p {{ font-size:28px; line-height:1.38; color:var(--dim); margin-top:6px; }}
+.rail {{ border-left:3px dashed var(--edge); padding-left:56px; display:flex; flex-direction:column; gap:40px; }}
+.m h4 {{ font-size:28px; color:var(--brass); }}
+.m p {{ font-size:29px; line-height:1.4; margin-top:8px; }}
+.quote {{ margin-top:auto; border:3px solid var(--brass); padding:30px; text-align:center; }}
+.quote .display {{ font-size:72px; color:var(--brass); }}
+.quote .mono {{ font-size:22px; color:var(--dim); margin-top:10px; }}
+.foot {{ margin-top:auto; font-size:26px; color:var(--dim); border-top:2px solid var(--edge); padding-top:22px; }}
+.lights {{ left:-50px; top:28px; }}
+.holly-a {{ right:20px; bottom:20px; transform:scale(1.4); transform-origin:bottom right; }}
+.holly-b, .flake {{ display:none; }}
+</style>
+<div class="p">
+ <div class="kick mono"><span>Assassin · House rules</span><span>Merry Doomsday</span></div>
+ <h1 class="display">Doom's <span>Contracts</span></h1>
+ <div class="sub">Everyone is hunting someone. Someone is hunting you. Watch what you say, and watch what you do.</div>
+ <div class="grid"><div>{rows}</div>
+  <div class="rail">{side}<div class="quote"><div class="display">&ldquo;Doom sends his regards.&rdquo;</div><div class="mono">Say it. Show it. Collect.</div></div></div></div>
+ <div class="foot">Nobody has to do anything they're not into. A no just means find another way.</div>
+</div>{DECOR}"""
+
+
+def main():
+    if os.path.exists(OUT):
+        shutil.rmtree(OUT)
+    os.makedirs(OUT)
+    jobs = []
+    used = CORE_SET + EXTRA_SET
+    people = used
+    for i, name in enumerate(used, 1):
+        slug = name.lower().replace(".", "").replace(" ", "-")
+        tagm = "-EXTRA" if name in EXTRA_SET else ""
+        jobs.append((f"{i:02d}-character-{slug}{tagm}.jpg", char_html("", BYNAME[name])))
+    says = [t for k, t in CONTRACTS if k == "say"]
+    dos = [t for k, t in CONTRACTS if k == "do"]
+    rng = random.Random(1205); rng.shuffle(says); rng.shuffle(dos)
+    for k, (sy, do) in enumerate(zip(says, dos), 1):
+        jobs.append((f"{len(people) + k:02d}-contract.jpg", pair_html(sy, do)))
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        pg = b.new_page(viewport={"width": 1800, "height": 1200})
+        for fn, doc in jobs:
+            pg.set_content(doc)
+            pg.evaluate("document.fonts.ready.then(()=>1)")
+            pg.wait_for_timeout(150)
+            pg.screenshot(path=os.path.join(OUT, fn), type="jpeg", quality=95)
+        pp = b.new_page(viewport={"width": 1600, "height": 2000}, device_scale_factor=3)
+        pp.set_content(poster_html())
+        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
+        pp.screenshot(path=os.path.join(HERE, "Doom_Contracts_Poster_16x20.jpg"), type="jpeg", quality=92)
+        b.close()
+    print(len(jobs), "prints")
+
+
+main()

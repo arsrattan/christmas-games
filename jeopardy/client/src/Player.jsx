@@ -1,0 +1,343 @@
+import React, { useEffect, useState } from 'react'
+import { socket, useRoomState, useConnected, hello, send, getIdentity, saveIdentity, clearIdentity, newPlayerId } from './socket.js'
+import { useWakeLock } from './wakeLock.js'
+import { Leaves, TitleMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
+
+/** Phone controller. */
+export default function Player() {
+  const state = useRoomState()
+  const connected = useConnected()
+  const [toast, show] = useToast()
+  const [identity, setIdentity] = useState(() => getIdentity())
+  const [joined, setJoined] = useState(false)
+  const [joinError, setJoinError] = useState(null)
+  const [kicked, setKicked] = useState(false)
+
+  // (Re)join on every connect while we have an identity.
+  useEffect(() => {
+    if (!identity) return
+    const doHello = () => {
+      hello({ role: 'player', code: identity.code, playerId: identity.playerId, name: identity.name }, res => {
+        if (res?.error) { setJoined(false); setJoinError(res.error) }
+        else { setJoined(true); setJoinError(null) }
+      })
+    }
+    if (socket.connected) doHello()
+    socket.on('connect', doHello)
+    return () => socket.off('connect', doHello)
+  }, [identity])
+
+  useEffect(() => {
+    const onKick = () => { clearIdentity(); setIdentity(null); setJoined(false); setKicked(true) }
+    socket.on('kicked', onKick)
+    return () => socket.off('kicked', onKick)
+  }, [])
+
+  const you = state?.role === 'player' ? state.you : null
+  const inRoom = joined && !!you
+  useWakeLock(inRoom)
+
+  const act = (type, payload) => send(type, payload, ackWith(show))
+
+  let body
+  if (!inRoom) {
+    body = (
+      <Join
+        initial={identity}
+        error={joinError}
+        kicked={kicked}
+        pending={!!identity && !joinError && !joined}
+        onJoin={(name, code) => {
+          const id = { playerId: identity?.playerId || newPlayerId(), name, code }
+          saveIdentity(id)
+          setKicked(false)
+          setJoinError(null)
+          setIdentity(id)
+        }}
+      />
+    )
+  } else if (!you.teamId) {
+    body = <TeamPicker state={state} act={act} you={you} />
+  } else if (state.phase === 'lobby') {
+    body = <TeamLobby state={state} act={act} you={you} />
+  } else if (state.phase === 'game' && state.game) {
+    body = <InGame state={state} act={act} you={you} />
+  } else {
+    body = <EndView state={state} you={you} />
+  }
+
+  return (
+    <>
+      <Leaves count={6} />
+      {!connected && <div className="conn-pill">Reconnecting…</div>}
+      <div className="phone layer">
+        {inRoom && you.teamId && <PhoneHead state={state} you={you} />}
+        {body}
+      </div>
+      {toast}
+    </>
+  )
+}
+
+function PhoneHead({ state, you }) {
+  const team = findTeam(state, you.teamId)
+  return (
+    <div className="phone-head" style={teamStyle(team?.color)}>
+      <div>
+        <div className="who">{you.name}{you.isLeader && ' 👑'}</div>
+        <div className="tm">{team?.name}</div>
+      </div>
+      <div className="score" aria-label="Team score">{team?.score ?? 0}</div>
+    </div>
+  )
+}
+
+function Join({ initial, error, kicked, pending, onJoin }) {
+  const [name, setName] = useState(initial?.name || '')
+  const [code, setCode] = useState(initial?.code || '')
+  const submit = e => {
+    e.preventDefault()
+    const n = name.trim()
+    const c = code.trim().toUpperCase()
+    if (!c || !n) return
+    onJoin(n, c)
+  }
+  return (
+    <form className="stack" onSubmit={submit} style={{ marginTop: '6vh' }}>
+      <TitleMark />
+      <p className="muted" style={{ marginTop: 8 }}>Team Jeopardy. Win Infinity Stones. Save Christmas from Doom.</p>
+      {kicked && <p className="err">The host removed you from the game. You can rejoin below.</p>}
+      <div>
+        <label className="lbl" htmlFor="code">Room code</label>
+        <input id="code" className="field" value={code} onChange={e => setCode(e.target.value.toUpperCase())}
+          autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={8}
+          style={{ fontFamily: 'var(--display)', fontWeight: 900, letterSpacing: '.12em', fontSize: '1.4rem' }} />
+        <label className="lbl" htmlFor="name">Your name</label>
+        <input id="name" className="field" value={name} onChange={e => setName(e.target.value)} maxLength={20} autoComplete="given-name" />
+      </div>
+      {error && <p className="err" role="alert">{error}</p>}
+      <button className="btn gold block" type="submit" disabled={!name.trim() || !code.trim() || pending}>
+        {pending ? 'Joining…' : 'Join game'}
+      </button>
+    </form>
+  )
+}
+
+function TeamPicker({ state, act, you }) {
+  const [name, setName] = useState('')
+  const create = e => {
+    e.preventDefault()
+    const n = name.trim()
+    if (!n) return
+    act('create-team', { name: n })
+    setName('')
+  }
+  return (
+    <div className="stack">
+      <h2 style={{ fontSize: '2rem' }}>Hi {you.name}, pick a team</h2>
+      <p className="muted">Join your faction from your character card.</p>
+      {state.teams.length === 0 && <p className="muted">No teams yet. Start the first one.</p>}
+      {state.teams.map(t => (
+        <button key={t.id} className="team-option" style={teamStyle(t.color)} onClick={() => act('join-team', { teamId: t.id })}>
+          <span className="swatch" style={{ background: t.color }} />
+          {t.name}
+          <span className="count">{t.members.length} {t.members.length === 1 ? 'player' : 'players'}</span>
+        </button>
+      ))}
+      <form className="panel stack" onSubmit={create}>
+        <label className="lbl" htmlFor="tname" style={{ marginTop: 0 }}>Start a new team</label>
+        <input id="tname" className="field" value={name} onChange={e => setName(e.target.value)} maxLength={24} placeholder="Team name" />
+        <button className="btn block" type="submit" disabled={!name.trim()}>Create team</button>
+        <p className="muted" style={{ fontSize: '.9rem' }}>The first person on a team leads it and picks the clues.</p>
+      </form>
+    </div>
+  )
+}
+
+function TeamLobby({ state, act, you }) {
+  const team = findTeam(state, you.teamId)
+  if (!team) return null
+  return (
+    <div className="stack">
+      <div className="panel" style={{ borderTop: `6px solid ${team.color}` }}>
+        <h2 style={{ fontSize: '1.8rem', color: team.color }}>{team.name}</h2>
+        <ul className="member-list">
+          {team.members.map(m => (
+            <li key={m.id} className={m.connected ? '' : 'offline'}>
+              <span>{m.name}{m.id === you.id && ' (you)'}</span>
+              {m.id === team.leaderId && <span className="crown" title="Team leader">👑</span>}
+              <span className="spacer" />
+              {you.isLeader && m.id !== you.id && (
+                <button className="btn ghost small" onClick={() => act('make-leader', { playerId: m.id })}>Make leader</button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="muted" style={{ textAlign: 'center' }}>
+        {you.isLeader ? 'You lead this team: you choose the clues and place wagers.' : 'Your team leader picks the clues. Everyone can buzz.'}
+      </p>
+      <p className="status" style={{ textAlign: 'center', margin: '0 auto' }}>Waiting for the game to start…</p>
+      <button className="btn ghost block" onClick={() => act('leave-team')}>Leave team</button>
+    </div>
+  )
+}
+
+function InGame({ state, act, you }) {
+  const g = state.game
+  const team = findTeam(state, you.teamId)
+  const picking = g.pickingTeamId === you.teamId
+  const leader = team?.members.find(m => m.id === team.leaderId)
+  const canControl = picking && (you.isLeader || !leader || !leader.connected)
+  const pickerTeam = findTeam(state, g.pickingTeamId)
+
+  if (g.stage === 'board' && canControl) return <BoardPicker game={g} act={act} />
+  if (g.stage === 'wager' && canControl) return <WagerInput game={g} act={act} team={team} />
+  if (g.stage === 'stone') return <StoneVote state={state} act={act} you={you} picking={picking} pickerTeam={pickerTeam} />
+  return <BuzzPanel state={state} act={act} you={you} picking={picking} pickerTeam={pickerTeam} />
+}
+
+function StoneVote({ state, act, you, picking, pickerTeam }) {
+  const g = state.game
+  const a = g.active
+  return (
+    <div className="stack" style={{ '--gem': a.stoneColor, textAlign: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'center' }}><Gem color={a.stoneColor} size={84} /></div>
+      <h2 style={{ fontSize: '2.2rem', color: a.stoneColor }}>The {a.stone} Stone</h2>
+      <p style={{ fontSize: '1.15rem', fontWeight: 800 }}>{a.question}</p>
+      {picking ? (
+        <p className="status big" style={{ margin: '0 auto' }}>Your team is on the spot. The room is voting on one of you…</p>
+      ) : (
+        <>
+          <p className="muted">Vote for someone on {pickerTeam?.name}. You can change it until the GM closes the vote.</p>
+          <div className="vote-list">
+            {g.vote?.candidates.map(c => (
+              <button key={c.id} className={`vote-btn${you.vote === c.id ? ' on' : ''}`} onClick={() => act('vote', { candidateId: c.id })}>
+                {c.name}{you.vote === c.id && <span className="check">✓ your vote</span>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {g.vote && <p className="muted mono" style={{ fontSize: '.8rem' }}>{g.vote.votedCount} of {g.vote.voterCount} votes in</p>}
+    </div>
+  )
+}
+
+function BoardPicker({ game, act }) {
+  return (
+    <div className="stack">
+      <h2 style={{ fontSize: '1.8rem' }}>Your pick</h2>
+      {game.board.map((c, ci) => (
+        <div key={ci} className="pick-cat">
+          <h3>{c.name}</h3>
+          <div className="pick-vals">
+            {c.clues.map((cl, i) => (
+              <button key={i} className="btn gold" disabled={cl.done} onClick={() => act('select', { cat: ci, idx: i })}>
+                {cl.value}
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function WagerInput({ game, act, team }) {
+  const max = game.wagerMax ?? Math.max(team?.score ?? 0, 500)
+  const [amount, setAmount] = useState(String(Math.min(max, Math.max(5, Math.floor(max / 2)))))
+  const n = Math.round(Number(amount))
+  const valid = Number.isFinite(n) && n >= 5 && n <= max
+  return (
+    <div className="stack" style={{ textAlign: 'center' }}>
+      <h2 className="title-mark" style={{ fontSize: '3rem' }}>Daily Double!</h2>
+      {game.active && <p className="muted">{game.active.category} for {game.active.value}</p>}
+      <p>Only your team plays this one. How much will you wager?</p>
+      <input className="field wager-amt" type="number" inputMode="numeric" min={5} max={max} value={amount} onChange={e => setAmount(e.target.value)} />
+      <input type="range" min={5} max={max} step={5} value={valid ? n : 5} onChange={e => setAmount(e.target.value)} aria-label="Wager slider" style={{ width: '100%', accentColor: 'var(--pumpkin)' }} />
+      <p className="muted">Between 5 and {max}</p>
+      {game.wager != null && <p>Current wager: <b>{game.wager}</b></p>}
+      <button className="btn gold block" disabled={!valid} onClick={() => act('wager', { amount: n })}>Lock in {valid ? n : ''}</button>
+    </div>
+  )
+}
+
+function BuzzPanel({ state, act, you, picking, pickerTeam }) {
+  const g = state.game
+  const locked = g.lockedTeamIds.includes(you.teamId)
+  const sittingOut = g.sittingOutIds.includes(you.id)
+  const live = g.stage === 'buzz' && !locked && !sittingOut
+
+  let status
+  let big = false
+  switch (g.stage) {
+    case 'board':
+      status = picking ? 'Your team leader is picking a clue.' : `${pickerTeam?.name || 'Another team'} is picking.`
+      break
+    case 'wager':
+      status = picking ? 'Daily Double! Your leader is placing the wager.' : `Daily Double for ${pickerTeam?.name || 'another team'}.`
+      break
+    case 'dd-clue':
+      big = picking
+      status = picking ? 'Daily Double: your team answers out loud!' : `${pickerTeam?.name || 'Another team'} is answering the Daily Double.`
+      break
+    case 'clue':
+      status = sittingOut ? 'You sit this one out — it’s about you!' : locked ? 'Your team is locked out.' : 'Get ready… buzzers open in a moment.'
+      break
+    case 'buzz':
+      if (sittingOut) status = 'You sit this one out — it’s about you!'
+      else if (locked) status = 'Your team is locked out.'
+      else { status = 'Buzz in!'; big = true }
+      break
+    case 'answering':
+      if (g.buzzed?.playerId === you.id) { status = 'You’re up! Say your answer out loud.'; big = true }
+      else status = `${g.buzzed?.name || 'Someone'} is answering.`
+      break
+    case 'reveal': {
+      const r = g.lastResult
+      if (r && !r.nobody && r.teamId === you.teamId) status = r.correct ? 'Your team got it!' : 'Not this time.'
+      else status = 'Answer’s on the TV.'
+      break
+    }
+    default: status = ''
+  }
+
+  const buzz = () => {
+    if (!live) return
+    if (navigator.vibrate) navigator.vibrate(60)
+    act('buzz')
+  }
+
+  return (
+    <div className="buzz-wrap">
+      {g.active && g.stage !== 'board' && (
+        <p className="muted">{g.active.category} for {g.active.dailyDouble ? (g.wager ?? 'a wager') : g.active.value}</p>
+      )}
+      <button className={`buzz${live ? ' live' : ''}`} disabled={!live} onPointerDown={buzz} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && buzz()}>
+        Buzz
+      </button>
+      <p className={`status${big ? ' big' : ''}`} aria-live="polite">{status}</p>
+    </div>
+  )
+}
+
+function EndView({ state, you }) {
+  const ranked = [...state.teams].sort((a, b) => b.score - a.score)
+  const place = ranked.findIndex(t => t.id === you.teamId) + 1
+  const top = ranked[0]
+  const won = top && ranked.find(t => t.id === you.teamId)?.score === top.score
+  return (
+    <div className="stack" style={{ textAlign: 'center', marginTop: '6vh' }}>
+      <h2 className="title-mark" style={{ fontSize: '2.8rem' }}>{won ? 'Your team wins!' : 'Game over'}</h2>
+      {place > 0 && <p className="status" style={{ margin: '0 auto' }}>You finished #{place} of {ranked.length}.</p>}
+      <p className="muted">Final standings are on the TV. Merry Doomsday!</p>
+      {state.stones.some(s => s.holder) && (
+        <div className="panel stack" style={{ textAlign: 'left' }}>
+          <h3>Stones for Civil War</h3>
+          <Gauntlet stones={state.stones.filter(s => s.holder)} />
+        </div>
+      )}
+    </div>
+  )
+}
