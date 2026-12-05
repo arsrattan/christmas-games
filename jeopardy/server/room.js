@@ -1,9 +1,9 @@
 import crypto from 'crypto'
-import { saveSnapshot } from './persist.js'
+import { saveSnapshot, loadSnapshot } from './persist.js'
 import { loadQuestions } from './questions.js'
 import { JeopardyGame } from './game.js'
 import { STONES } from './stones.js'
-import { heroById } from '../../shared/heroes.js'
+import { heroById, cleanHeroId } from '../../shared/heroes.js'
 
 export const TITLE = (process.env.TITLE || 'Merry Doomsday').trim()
 
@@ -20,19 +20,33 @@ export const TEAM_COLORS = [
   '#3fb8b0', // ice
 ]
 
-// The next app of the night (Multiverse Face-Off). Phones get a hand-off link on the end screen.
-const FACEOFF_URL = (process.env.FACEOFF_URL || '').trim().replace(/\/+$/, '')
-const FACEOFF_CODE = (process.env.FACEOFF_CODE || 'FACE').trim().toUpperCase()
-const NEXT_GAME = FACEOFF_URL ? { title: 'Multiverse Face-Off', url: FACEOFF_URL, code: FACEOFF_CODE } : null
-
 const NAME_MAX = 20
 const TEAM_NAME_MAX = 24
 
-/** The one room: players, teams (scores are per team), the question board and the game. */
+/** TEAMS env (or the default) → [{ name, color, icon: null }]. */
+function envTeams() {
+  const spec = process.env.TEAMS != null ? process.env.TEAMS : DEFAULT_TEAMS
+  return spec.split(',').map(x => x.trim()).filter(Boolean).map(part => {
+    const [name, color] = part.split(':').map(x => x.trim())
+    return { name, color, icon: null }
+  })
+}
+
+/**
+ * The one room: players, teams (scores are per team), the question board and the game.
+ * nsp: the Socket.IO namespace (only nsp.sockets is used). opts (all optional, env/defaults
+ * otherwise): { title, teams: [{ name, color, icon }], sheetUrl, questionsCsv, stateFile, dailyDoubles }.
+ * Construction restores the snapshot (if any) and seeds the configured teams.
+ */
 export class Room {
-  constructor(io, code) {
-    this.io = io
+  constructor(nsp, code, opts = {}) {
+    this.nsp = nsp
     this.code = code
+    this.title = String(opts.title || '').trim() || TITLE
+    this.teamSpec = Array.isArray(opts.teams) ? opts.teams : null
+    this.sheetUrl = opts.sheetUrl // undefined → SHEET_CSV_URL, '' → no sheet
+    this.questionsCsv = opts.questionsCsv || null
+    this.stateFile = opts.stateFile || null
     this.players = new Map() // id -> { id, name, heroId, teamId, connected, socketId }
     this.teams = new Map() // id -> { id, name, color, leaderId, score, memberIds: [] (join order) }
     this.colorIndex = 0
@@ -42,25 +56,36 @@ export class Room {
     this.game = null // JeopardyGame
     this.questions = { categories: [], source: 'file', error: null }
     this.stones = {} // 'Mind' -> { playerId, name, teamId }
-    this.dailyDoubles = process.env.DAILY_DOUBLES != null && process.env.DAILY_DOUBLES !== ''
-      ? Math.max(0, Math.floor(Number(process.env.DAILY_DOUBLES) || 0))
-      : 0
+    const dd = opts.dailyDoubles != null ? opts.dailyDoubles : process.env.DAILY_DOUBLES
+    this.dailyDoubles = dd != null && dd !== '' ? Math.max(0, Math.floor(Number(dd) || 0)) : 0
+    this.restored = loadSnapshot(this) // { players, teams, savedAt } or null
+    this.seedTeams()
   }
 
-  /** Make sure the default teams exist (after any snapshot restore). TEAMS="" turns this off. */
+  /**
+   * Make sure the configured teams exist (after any snapshot restore). TEAMS="" turns this off.
+   * A seeded team that already exists (restored) takes the configured color and icon.
+   */
   seedTeams() {
-    const spec = process.env.TEAMS != null ? process.env.TEAMS : DEFAULT_TEAMS
-    for (const part of spec.split(',').map(x => x.trim()).filter(Boolean)) {
-      const [rawName, color] = part.split(':').map(x => x.trim())
-      const name = rawName.slice(0, TEAM_NAME_MAX)
-      if (!name || this.teamNameTaken(name)) continue
-      const team = { id: crypto.randomUUID(), name, color: color || TEAM_COLORS[this.colorIndex++ % TEAM_COLORS.length], leaderId: null, score: 0, memberIds: [], seeded: true }
+    for (const spec of this.teamSpec || envTeams()) {
+      const name = String(spec?.name || '').trim().replace(/\s+/g, ' ').slice(0, TEAM_NAME_MAX)
+      if (!name) continue
+      const icon = typeof spec.icon === 'string' && spec.icon.trim() ? spec.icon.trim() : null
+      const existing = this.teamList().find(t => t.name.trim().toLowerCase() === name.toLowerCase())
+      if (existing) {
+        if (existing.seeded) {
+          if (spec.color) existing.color = spec.color
+          existing.icon = icon
+        }
+        continue
+      }
+      const team = { id: crypto.randomUUID(), name, color: spec.color || TEAM_COLORS[this.colorIndex++ % TEAM_COLORS.length], icon, leaderId: null, score: 0, memberIds: [], seeded: true }
       this.teams.set(team.id, team)
     }
   }
 
   async loadQuestions() {
-    this.questions = await loadQuestions()
+    this.questions = await loadQuestions({ sheetUrl: this.sheetUrl, questionsCsv: this.questionsCsv })
     return this.questions
   }
 
@@ -101,6 +126,31 @@ export class Room {
     if (team) this.attachToTeam(p, team)
   }
 
+  /**
+   * Hub login: create the player (offline, no socket) or update their name / hero, then put a
+   * card holder on their faction team by the autoTeam rule. heroId undefined keeps the stored
+   * hero. The hub's registry wins a hero clash. Doesn't sync (the caller does).
+   */
+  seedPlayer({ id, name, heroId } = {}) {
+    if (!id) return
+    id = String(id)
+    let p = this.players.get(id)
+    const clean = String(name || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX)
+    if (!p) {
+      p = { id, name: clean || 'Player', heroId: null, teamId: null, connected: false, socketId: null }
+      this.players.set(id, p)
+    } else if (clean) p.name = clean
+    let heroChanged = false
+    if (heroId !== undefined) {
+      const hid = cleanHeroId(heroId) || null
+      const holder = this.heroHolder(hid, id)
+      if (holder) holder.heroId = null
+      heroChanged = hid !== p.heroId
+      p.heroId = hid
+    }
+    this.autoTeam(p, heroChanged)
+  }
+
   /** The other player already holding this hero, if any. */
   heroHolder(heroId, playerId) {
     if (!heroId) return null
@@ -133,7 +183,7 @@ export class Room {
     this.game?.onPlayerGone(playerId)
     this.detachFromTeam(p)
     this.players.delete(playerId)
-    const s = p.socketId && this.io.sockets.sockets.get(p.socketId)
+    const s = p.socketId && this.nsp.sockets.get(p.socketId)
     if (s) {
       s.data.playerId = null
       s.emit('kicked')
@@ -163,6 +213,7 @@ export class Room {
       id: crypto.randomUUID(),
       name,
       color: TEAM_COLORS[this.colorIndex++ % TEAM_COLORS.length],
+      icon: null,
       leaderId: null,
       score: 0,
       memberIds: [],
@@ -341,24 +392,40 @@ export class Room {
     }
   }
 
+  /** For the hub: { status, headline, standings: [{ name, score }] }, teams with members only. */
+  summary() {
+    const status = this.phase === 'game' ? 'in-progress' : this.phase === 'end' ? 'finished' : 'not-started'
+    const standings = this.teamList().filter(t => t.memberIds.length)
+      .sort((a, b) => b.score - a.score)
+      .map(t => ({ name: t.name, score: t.score }))
+    let headline = null
+    if (status === 'finished' && standings.length) {
+      const top = standings.filter(t => t.score === standings[0].score)
+      const names = top.map(t => t.name)
+      const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} & ${names.at(-1)}` : names[0]
+      headline = top[0].score <= 0 && top.length === standings.length ? 'Nobody scored' : `${who} ${top.length > 1 ? 'tie' : 'win'} with ${top[0].score}`
+    }
+    return { status, headline, standings }
+  }
+
   // ---------- state sync ----------
   publicState() {
     const players = [...this.players.values()]
     return {
-      title: TITLE,
+      title: this.title,
       code: this.code,
       phase: this.phase,
       teams: this.teamList().map(t => ({
         id: t.id,
         name: t.name,
         color: t.color,
+        icon: t.icon || null,
         leaderId: t.leaderId,
         score: t.score,
         members: t.memberIds.map(id => this.players.get(id)).filter(Boolean)
           .map(m => ({ id: m.id, name: m.name, heroId: m.heroId || null, connected: m.connected })),
       })),
       players: players.map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, teamId: p.teamId, connected: p.connected })),
-      nextGame: NEXT_GAME,
       questions: {
         categories: this.questions.categories.map(c => c.name),
         clueCount: this.questions.categories.reduce((n, c) => n + c.clues.length, 0),
@@ -388,7 +455,7 @@ export class Room {
     }
     for (const p of this.players.values()) {
       if (!p.connected) continue
-      const s = this.io.sockets.sockets.get(p.socketId)
+      const s = this.nsp.sockets.get(p.socketId)
       if (!s) continue
       const team = p.teamId && this.teams.get(p.teamId)
       s.emit('state', {

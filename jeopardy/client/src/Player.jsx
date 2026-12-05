@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { socket, useRoomState, useConnected, hello, send, getIdentity, saveIdentity, clearIdentity, newPlayerId } from './socket.js'
 import { useWakeLock } from './wakeLock.js'
-import { Leaves, TitleMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
+import { Leaves, TitleMark, TeamMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
 import { HeroPicker, HeroBadge, useRoster } from '../../../shared/HeroPicker.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
 
@@ -48,6 +48,7 @@ export default function Player() {
   if (!inRoom) {
     body = (
       <Join
+        title={state?.title}
         initial={identity}
         taken={taken}
         error={joinError}
@@ -69,7 +70,7 @@ export default function Player() {
   } else if (state.phase === 'game' && state.game) {
     body = <InGame state={state} act={act} you={you} />
   } else {
-    body = <EndView state={state} you={you} playerId={identity?.playerId || you.id} />
+    body = <EndView state={state} you={you} />
   }
 
   return (
@@ -89,6 +90,7 @@ function PhoneHead({ state, you }) {
   const team = findTeam(state, you.teamId)
   return (
     <div className="phone-head" style={teamStyle(team?.color)}>
+      <TeamMark team={team} />
       <div>
         <div className="who">{you.name}{you.isLeader && ' 👑'}</div>
         {you.heroId && <div className="hero">{heroLabel(you.heroId)}</div>}
@@ -99,7 +101,7 @@ function PhoneHead({ state, you }) {
   )
 }
 
-function Join({ initial, taken, error, kicked, pending, onJoin }) {
+function Join({ title, initial, taken, error, kicked, pending, onJoin }) {
   const [name, setName] = useState(initial?.name || '')
   const [code, setCode] = useState(initial?.code || '')
   const [heroId, setHeroId] = useState(initial?.heroId) // undefined until a card (or "no card") is picked
@@ -112,7 +114,7 @@ function Join({ initial, taken, error, kicked, pending, onJoin }) {
   }
   return (
     <form className="stack" onSubmit={submit} style={{ marginTop: '6vh' }}>
-      <TitleMark />
+      <TitleMark title={title} />
       <p className="muted" style={{ marginTop: 8 }}>Team Jeopardy. Win Infinity Stones. Save Christmas from Doom.</p>
       {kicked && <p className="err">The host removed you from the game. You can rejoin below.</p>}
       <div>
@@ -149,7 +151,7 @@ function TeamPicker({ state, act, you }) {
       {state.teams.length === 0 && <p className="muted">No teams yet. Start the first one.</p>}
       {state.teams.map(t => (
         <button key={t.id} className="team-option" style={teamStyle(t.color)} onClick={() => act('join-team', { teamId: t.id })}>
-          <span className="swatch" style={{ background: t.color }} />
+          <TeamMark team={t} fallback={<span className="swatch" style={{ background: t.color }} />} />
           {t.name}
           <span className="count">{t.members.length} {t.members.length === 1 ? 'player' : 'players'}</span>
         </button>
@@ -333,12 +335,7 @@ function BuzzPanel({ state, act, you, picking, pickerTeam }) {
   )
 }
 
-function nextGameHref(next, playerId, you) {
-  const q = { code: next.code, pid: playerId, name: you.name, hero: you.heroId || '' }
-  return `${next.url}/?${Object.entries(q).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')}`
-}
-
-function EndView({ state, you, playerId }) {
+function EndView({ state, you }) {
   const ranked = [...state.teams].sort((a, b) => b.score - a.score)
   const place = ranked.findIndex(t => t.id === you.teamId) + 1
   const top = ranked[0]
@@ -347,12 +344,7 @@ function EndView({ state, you, playerId }) {
     <div className="stack" style={{ textAlign: 'center', marginTop: '6vh' }}>
       <h2 className="title-mark" style={{ fontSize: '2.8rem' }}>{won ? 'Your team wins!' : 'Game over'}</h2>
       {place > 0 && <p className="status" style={{ margin: '0 auto' }}>You finished #{place} of {ranked.length}.</p>}
-      <p className="muted">Final standings are on the TV. Merry Doomsday!</p>
-      {state.nextGame && (
-        <a className="btn gold block next-game" href={nextGameHref(state.nextGame, playerId, you)}>
-          Next game: {state.nextGame.title} →
-        </a>
-      )}
+      <p className="muted">Final standings are on the TV. {state.title || 'Merry Doomsday'}!</p>
       {state.stones.some(s => s.holder) && (
         <div className="panel stack" style={{ textAlign: 'left' }}>
           <h3>Stones for Civil War</h3>

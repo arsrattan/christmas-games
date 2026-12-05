@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
-import { Leaves, TitleMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
+import { Leaves, TitleMark, TeamMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
 import { FestivePhoto } from './photos.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
 
@@ -26,7 +26,7 @@ export default function Host() {
       <Leaves count={phase === 'end' ? 36 : 14} burst={phase === 'end'} />
       {!connected && <div className="conn-pill">Reconnecting…</div>}
       <header className="host-top layer">
-        {phase !== 'lobby' && <TitleMark stacked={false} />}
+        {phase !== 'lobby' && <TitleMark title={state.title} stacked={false} />}
         <div className="host-code">
           {phase !== 'lobby' && <>Join at {joinUrl()} with code <b>{state.code}</b></>}
         </div>
@@ -86,7 +86,7 @@ function Lobby({ state }) {
   return (
     <div className="lobby">
       <div>
-        <TitleMark />
+        <TitleMark title={state.title} />
         <div className="lobby-join">
           <p className="muted">Grab your phone and go to</p>
           <p className="url">{joinUrl()}</p>
@@ -101,7 +101,7 @@ function Lobby({ state }) {
           <div className="team-grid">
             {state.teams.map(t => (
               <div key={t.id} className="team-card" style={teamStyle(t.color)}>
-                <h3>{t.name}</h3>
+                <h3><TeamMark team={t} />{t.icon && ' '}{t.name}</h3>
                 <ul>
                   {t.members.map(m => (
                     <li key={m.id} className={m.connected ? '' : 'offline'}>
@@ -246,7 +246,7 @@ function Clue({ state, picker }) {
       {locked.length > 0 && g.stage !== 'dd-clue' && (
         <p className="locked-row">
           Locked out:{' '}
-          {locked.map(t => <span key={t.id} className="chip" style={teamStyle(t.color)}><span className="dot" />{t.name}</span>)}
+          {locked.map(t => <span key={t.id} className="chip" style={teamStyle(t.color)}><TeamMark team={t} fallback={<span className="dot" />} />{t.name}</span>)}
         </p>
       )}
     </div>
@@ -288,7 +288,7 @@ function End({ state }) {
           <ol className="standings">
             {ranked.map((t, i) => (
               <li key={t.id} style={teamStyle(t.color)}>
-                <span className="place">{i + 1}</span>{t.name}<span className="pts">{t.score}</span>
+                <span className="place">{i + 1}</span><TeamMark team={t} />{t.name}<span className="pts">{t.score}</span>
               </li>
             ))}
           </ol>
@@ -299,7 +299,7 @@ function End({ state }) {
             </div>
           )}
         </>
-      ) : <TitleMark />}
+      ) : <TitleMark title={state.title} />}
     </div>
   )
 }

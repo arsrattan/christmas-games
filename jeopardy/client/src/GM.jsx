@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useRoomState, useHello, useConnected, send } from './socket.js'
-import { TitleMark, Gauntlet, useToast, ackWith, ConfirmButton, teamStyle, findTeam, signed } from './components.jsx'
+import { TitleMark, TeamMark, Gauntlet, useToast, ackWith, ConfirmButton, teamStyle, findTeam, signed } from './components.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
 
 const STAGE_LABEL = {
@@ -28,7 +28,7 @@ export default function GM() {
     <div className="gm">
       {!connected && <div className="conn-pill">Reconnecting…</div>}
       <header className="gm-head">
-        <TitleMark stacked={false} as="h1" />
+        <TitleMark title={state.title} stacked={false} as="h1" />
         <span className="tag">Game master console, room {state.code}</span>
         <span className="spacer" />
         {state.phase !== 'lobby' && (
@@ -282,6 +282,7 @@ function TeamBlock({ team, state, act }) {
   return (
     <div className="gm-team" style={teamStyle(team.color)}>
       <div className="row">
+        <TeamMark team={team} />
         <span className="name">{team.name}</span>
         <span className="spacer" />
         <span className="pts">{team.score}</span>

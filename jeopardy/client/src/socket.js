@@ -1,7 +1,7 @@
 import { io } from 'socket.io-client'
 import { useEffect, useState } from 'react'
 
-export const socket = io({ transports: ['websocket', 'polling'] })
+export const socket = io('/jeopardy', { transports: ['websocket', 'polling'] })
 
 // A server-side disconnect (e.g. the GM removed this phone) does not auto-reconnect in
 // socket.io — reconnect so the phone can join again (or re-hello as host/GM).

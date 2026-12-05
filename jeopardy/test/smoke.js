@@ -1,7 +1,8 @@
 // Plays a full Merry Doomsday Jeopardy game against a live server: GM + 5 phones on the
 // default faction teams, every clue (normal + all six Infinity Stone votes) to the end.
 // Also checks the hero login: a character card auto-joins its faction team, heroes are unique,
-// GET /api/roster, and the Face-Off hand-off (FACEOFF_URL).
+// and GET /api/roster. Clients connect to the /jeopardy namespace, as in the party hub.
+// Room options / seedPlayer / summary(): test/hub-api.js.
 // Usage: npm run jeopardy:smoke   (starts its own server on a spare port with a temp state file)
 import { spawn } from 'child_process'
 import { io } from 'socket.io-client'
@@ -16,7 +17,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const fail = msg => { console.error('FAIL:', msg); cleanup(1) }
 
 const server = spawn(process.execPath, ['jeopardy/server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '', FACEOFF_URL: 'http://example.test/', FACEOFF_CODE: undefined },
+  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '' },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 function cleanup(code) { server.kill(); try { fs.unlinkSync(STATE) } catch {} ; process.exit(code) }
@@ -26,7 +27,7 @@ await new Promise((res, rej) => {
 }).catch(e => fail(e.message))
 
 function client(hello) {
-  const s = io(URL, { transports: ['websocket'] })
+  const s = io(`${URL}/jeopardy`, { transports: ['websocket'] })
   const c = { s, state: null }
   s.on('state', st => { c.state = st })
   c.ready = new Promise((res, rej) => s.on('connect', () => s.emit('hello', hello, a => (a?.error ? rej(new Error(a.error)) : res()))))
@@ -44,6 +45,9 @@ await wait(200)
 
 const teams = gm.state.teams
 if (teams.map(t => t.name).join('|') !== 'Avengers|X-Men|Fantastic Four') fail(`default teams wrong: ${teams.map(t => t.name)}`)
+if (teams.some(t => t.icon !== null)) fail('standalone teams should have icon: null')
+if (gm.state.title !== 'Merry Doomsday') fail(`title is ${gm.state.title}`)
+if ('nextGame' in gm.state) fail('nextGame is still in the state')
 
 // ---- hero login ----
 const gmPlayer = id => gm.state.players.find(p => p.id === id)
@@ -74,8 +78,6 @@ const roster = await rosterRes.json()
 if (roster.code !== 'DOOM' || roster.players.length !== names.length) fail(`roster wrong: ${JSON.stringify(roster)}`)
 if (!roster.players.some(p => p.id === 'p0' && p.name === 'Anmol' && p.heroId === 'spider-man')) fail('roster does not list Anmol as Spider-Man')
 
-const next = tv.state.nextGame
-if (next?.url !== 'http://example.test' || next.code !== 'FACE' || next.title !== 'Multiverse Face-Off') fail(`nextGame wrong: ${JSON.stringify(next)}`)
 await wait(300) // debounced snapshot
 const snap = JSON.parse(fs.readFileSync(STATE, 'utf8'))
 if (snap.players.find(p => p.id === 'p0')?.heroId !== 'spider-man') fail('heroId not in the snapshot')

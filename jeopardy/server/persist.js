@@ -6,15 +6,18 @@ import { cleanHeroId } from '../../shared/heroes.js'
 // Crash insurance: players, teams and team scores are snapshotted (debounced, atomic rename)
 // on every sync and restored on boot, so a restart mid-game keeps the scoreboard. The board /
 // clue in play is NOT saved — the GM starts a fresh game after a restart.
-// Path: STATE_FILE (relative paths resolve from the repo root), default jeopardy/.data/state.json.
+// Path: room.stateFile, else STATE_FILE (relative paths resolve from the repo root), default
+// jeopardy/.data/state.json.
 
 const FILE = path.resolve(REPO_ROOT, process.env.STATE_FILE || path.join('jeopardy', '.data', 'state.json'))
 const DEBOUNCE_MS = 250
 const VERSION = 1
 
-let pending = null
-let queuedRoom = null
+const pending = new Map() // room -> timer
 let warned = false
+
+/** The snapshot path for a room: its own stateFile if set, else the env/default one. */
+export const fileFor = room => (room?.stateFile ? path.resolve(REPO_ROOT, room.stateFile) : FILE)
 
 function snapshotOf(room) {
   return {
@@ -23,7 +26,7 @@ function snapshotOf(room) {
     code: room.code,
     colorIndex: room.colorIndex,
     teams: [...room.teams.values()].map(t => ({
-      id: t.id, name: t.name, color: t.color, leaderId: t.leaderId, score: t.score, memberIds: [...t.memberIds], seeded: !!t.seeded,
+      id: t.id, name: t.name, color: t.color, icon: t.icon || null, leaderId: t.leaderId, score: t.score, memberIds: [...t.memberIds], seeded: !!t.seeded,
     })),
     stones: { ...room.stones },
     players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, teamId: p.teamId || null })),
@@ -31,48 +34,51 @@ function snapshotOf(room) {
 }
 
 function writeNow(room) {
+  const file = fileFor(room)
   try {
-    fs.mkdirSync(path.dirname(FILE), { recursive: true })
-    const tmp = `${FILE}.${process.pid}.tmp`
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    const tmp = `${file}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(snapshotOf(room)))
-    fs.renameSync(tmp, FILE)
+    fs.renameSync(tmp, file)
   } catch (e) {
-    if (!warned) { warned = true; console.error(`[persist] cannot write snapshot ${FILE}:`, e.message) }
+    if (!warned) { warned = true; console.error(`[persist] cannot write snapshot ${file}:`, e.message) }
   }
 }
 
 /** Debounced (trailing) snapshot — called from Room.sync(). */
 export function saveSnapshot(room) {
-  queuedRoom = room
-  if (pending) return
-  pending = setTimeout(() => { pending = null; writeNow(queuedRoom) }, DEBOUNCE_MS)
-  pending.unref?.()
+  if (pending.has(room)) return
+  const t = setTimeout(() => { pending.delete(room); writeNow(room) }, DEBOUNCE_MS)
+  t.unref?.()
+  pending.set(room, t)
 }
 
-/** Write any pending snapshot synchronously (SIGTERM / SIGINT). */
+/** Write any pending snapshots synchronously (SIGTERM / SIGINT). */
 export function flush() {
-  if (!pending) return
-  clearTimeout(pending)
-  pending = null
-  writeNow(queuedRoom)
+  for (const [room, t] of pending) {
+    clearTimeout(t)
+    pending.delete(room)
+    writeNow(room)
+  }
 }
 
 /** Restore players/teams/scores into a fresh room. Returns { players, teams, savedAt } or null. */
 export function loadSnapshot(room) {
+  const file = fileFor(room)
   let snap
   try {
-    if (!fs.existsSync(FILE)) return null
-    snap = JSON.parse(fs.readFileSync(FILE, 'utf8'))
+    if (!fs.existsSync(file)) return null
+    snap = JSON.parse(fs.readFileSync(file, 'utf8'))
   } catch (e) {
-    console.error(`[persist] ignoring unreadable snapshot ${FILE}:`, e.message)
+    console.error(`[persist] ignoring unreadable snapshot ${file}:`, e.message)
     return null
   }
   if (!snap || !Array.isArray(snap.players) || !Array.isArray(snap.teams) || typeof snap.code !== 'string') {
-    console.error(`[persist] ignoring ${FILE}: not a snapshot`)
+    console.error(`[persist] ignoring ${file}: not a snapshot`)
     return null
   }
   if (snap.code.toUpperCase() !== room.code) {
-    console.error(`[persist] ignoring ${FILE}: it is for room ${snap.code}, this server is ${room.code}`)
+    console.error(`[persist] ignoring ${file}: it is for room ${snap.code}, this server is ${room.code}`)
     return null
   }
   for (const p of snap.players) {
@@ -88,6 +94,7 @@ export function loadSnapshot(room) {
       id: t.id,
       name: t.name.slice(0, 24),
       color: typeof t.color === 'string' ? t.color : '#c8423f',
+      icon: typeof t.icon === 'string' ? t.icon : null,
       leaderId: memberIds.includes(t.leaderId) ? t.leaderId : (memberIds[0] || null),
       score: Number(t.score) || 0,
       memberIds,
