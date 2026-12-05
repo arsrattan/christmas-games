@@ -13,6 +13,7 @@
     "faceoff:build": "vite build faceoff/client",
     "faceoff:start": "node faceoff/server/index.js",
     "faceoff:smoke": "node faceoff/test/smoke.js",
+    "heroes:check": "node shared/check-heroes.js",
     "build": "npm run jeopardy:build",
     "start": "npm run jeopardy:start"
   },

@@ -1,0 +1,28 @@
+/* Shared hero picker (see HeroPicker.jsx). Uses the app theme's tokens. */
+.hero-picker { display: flex; flex-direction: column; gap: 10px; }
+.hero-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hero-opt {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
+  min-height: 64px; padding: 10px 12px; border-radius: var(--r-md, 10px);
+  border: 2px solid var(--walnut, #2c4537); background: rgba(0, 0, 0, .25);
+  box-shadow: inset 6px 0 0 var(--faction);
+  touch-action: manipulation;
+}
+.hero-opt .hero-name { font-family: var(--display); text-transform: uppercase; font-size: 1.15rem; line-height: 1.05; color: var(--cream, #f1ebda); }
+.hero-opt .hero-meta { font-size: .8rem; font-weight: 700; color: var(--faction); }
+.hero-opt.on { border-color: var(--faction); background: color-mix(in srgb, var(--faction) 22%, rgba(0, 0, 0, .3)); box-shadow: inset 6px 0 0 var(--faction), 0 0 0 3px color-mix(in srgb, var(--faction) 45%, transparent); }
+.hero-opt:active { transform: translateY(2px); }
+.hero-nocard {
+  padding: 10px 12px; border-radius: var(--r-md, 10px); border: 2px dashed var(--walnut, #2c4537);
+  background: transparent; color: var(--cream-dim, #a9b4a6); font-weight: 700;
+}
+.hero-nocard.on { border-style: solid; border-color: var(--gold, #d6ad4c); color: var(--cream, #f1ebda); }
+.hero-none { color: var(--cream-dim, #a9b4a6); }
+.hero-badge {
+  padding: 10px 14px; border-radius: var(--r-md, 10px); background: rgba(0, 0, 0, .22);
+  border-left: 6px solid var(--faction);
+}
+.hero-badge-name { font-family: var(--display); text-transform: uppercase; font-size: 1.4rem; line-height: 1.05; color: var(--faction); }
+.hero-badge-meta { font-weight: 700; font-size: .9rem; color: var(--cream-dim, #a9b4a6); }
+.hero-badge-power { margin-top: 6px; font-size: .9rem; line-height: 1.35; }
+.hero-badge-power b { color: var(--gold, #d6ad4c); }
