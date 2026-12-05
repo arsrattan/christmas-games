@@ -4,8 +4,8 @@ Everything here is event-agnostic, so the same set works for every party.
 
 | File | Print as | Notes |
 |---|---|---|
-| `cvs_prints/01–11-character-*.jpg` | 4x6 glossy photo prints | Shuffle and deal at the door. Identity, faction, Civil War side and White Elephant power. Blank "Agent" line for a Sharpie. |
-| `cvs_prints/12–13-character-*-EXTRA.jpg` | 4x6 | Invisible Woman and Gambit: hold back for late arrivals so factions stay even (4/4/3 → 4/4/4 → 4/5/4) |
+| `cvs_prints/01–11-character-*.jpg` | 4x6 glossy photo prints | The core set. Shuffle and deal one per guest at the door: identity, faction, Civil War side and White Elephant power. Blank "Agent" line for a Sharpie. |
+| `cvs_prints/12–13-character-*-EXTRA.jpg` | 4x6 | Invisible Woman and Gambit. Hand these out only after the core set is gone, so the factions stay even. Gambit is a Civil War floater. |
 | `cvs_prints/14–26-contract.jpg` | 4x6 | Assassin contracts: one Say It and one Do It option each. Seal in A6 envelopes, blank on the outside. |
 | `Doom_Contracts_Poster_16x20.jpg` | 16x20 poster | Assassin house rules |
 

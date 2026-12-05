@@ -37,7 +37,7 @@ CONTRACTS = [
     ("do", "Talk in a British accent for a full sentence"), ("do", "Flex and kiss their own bicep"),
 ]
 
-# Dealt at the door: 01–11 to everyone, 12–13 held back for late arrivals (keeps factions even).
+# Deal the core cards first; add the extras only once every core card is out (keeps factions even).
 CORE_SET = ["Iron Man", "Spider-Man", "Captain America", "Thor",
             "Wolverine", "Professor X", "Phoenix", "Cyclops",
             "The Thing", "Human Torch", "Mr. Fantastic"]
@@ -201,7 +201,7 @@ def sized(half_html, text):
 
 def rules_html():
     items = [
-        ("The draw", "At 7:30, write your name on a sealed envelope and drop it in the bowl. Everyone draws one. Draw yourself? Draw again."),
+        ("The draw", "Once everyone has arrived, write your name on a sealed envelope and drop it in the bowl. Everyone draws one. Draw yourself? Draw again."),
         ("Your contract", "The name on the envelope is your target. Say it: you can't ask them to say it. Do it: you can ask once."),
         ("The kill", "When it happens, say \"Doom sends his regards\" within 10 seconds and show the card. They drink and hand you their envelope."),
         ("The fallen", "Add your name to Doom's Ledger. You still play every other game."),
@@ -268,7 +268,7 @@ def pair_html(say, do):
 
 def poster_html():
     steps = [
-        ("01", "The draw", "At 7:30, everyone writes their name on a sealed envelope and drops it in the bowl. Draw one. Draw yourself? Draw again."),
+        ("01", "The draw", "Once everyone has arrived, write your name on a sealed envelope and drop it in the bowl. Draw one. Draw yourself? Draw again."),
         ("02", "Your contract", "The name on the envelope is your target. Inside are two ways to take them out: something to make them SAY, or something to make them DO. Pull off either one."),
         ("03", "Say it", "You can't ask them to say it, and you can't make them read it. Trick them."),
         ("04", "Do it", "You can ask once. If they say no, that door is closed. It has to happen in front of you."),

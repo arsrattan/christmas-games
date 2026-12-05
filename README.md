@@ -35,7 +35,7 @@ Websockets are required, so serverless hosts (Vercel, Netlify) won't work.
 
 ## Party order
 
-1. Assemble: character cards dealt at the door, Assassin envelopes drawn at 7:30
+1. Assemble: character cards dealt at the door, Assassin envelopes drawn once everyone's in
 2. The Feast
 3. MCU Jeopardy (this app): Infinity Stones won here are used in Civil War
 4. Avengers: Civil War
