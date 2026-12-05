@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
+import { playClip, stopClip } from '../../../shared/music.js'
 import { Leaves, TitleMark, TeamMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
 import { FestivePhoto } from './photos.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
@@ -14,6 +15,7 @@ export default function Host() {
   const [soundOn, toggleSound] = useSoundToggle()
   useHello(() => ({ role: 'host' }), [])
   useStageSounds(state)
+  useTuneClip(state?.phase === 'game' ? state.game : null)
   const mainRef = useRef(null)
   useFitBox(mainRef)
 
@@ -66,28 +68,42 @@ function Intro({ game }) {
 const joinUrl = () => window.location.origin.replace(/^https?:\/\//, '')
 
 /** Play SFX on stage / phase transitions. */
+/** Name That Tune: the TV plays the clue's song clip when it opens; the GM can replay or stop it. */
+function useTuneClip(g) {
+  const a = g?.active
+  const key = a?.audio && g.tune ? `${a.cat}:${a.idx}:${g.tune.n}` : null
+  useEffect(() => {
+    if (!key) { stopClip(); return }
+    if (g.tune.cmd === 'play') playClip(a.audio)
+    else stopClip()
+  }, [key]) // eslint-disable-line
+  useEffect(() => () => stopClip(), [])
+}
+
 function useStageSounds(state) {
   const prev = useRef(null)
   useEffect(() => {
     if (!state) return
     const g = state.game
-    const key = `${state.phase}|${g?.stage || ''}|${g?.active ? `${g.active.cat}:${g.active.idx}` : ''}|${g?.buzzed?.playerId || ''}|${(g?.lockedTeamIds || []).length}`
+    const holding = g?.stage === 'buzz' && !!g.intro // buzzers wait for a pop-up card
+    const key = `${state.phase}|${g?.stage || ''}|${g?.active ? `${g.active.cat}:${g.active.idx}` : ''}|${g?.buzzed?.playerId || ''}|${(g?.lockedTeamIds || []).length}|${holding}`
     const was = prev.current
-    prev.current = { key, phase: state.phase, stage: g?.stage }
+    prev.current = { key, phase: state.phase, stage: g?.stage, holding }
     if (!was || was.key === key) return
     if (state.phase === 'end' && was.phase !== 'end') return sfx.win()
     if (state.phase !== 'game' || !g) return
     const stage = g.stage
+    if (stage === 'buzz' && was.stage === 'buzz' && was.holding && !holding) return sfx.open() // the card closed
     if (stage === was.stage && stage !== 'buzz') return
     switch (stage) {
       case 'wager': return sfx.dailyDouble()
-      case 'stone': return sfx.dailyDouble()
+      case 'stone': return sfx.stone()
       case 'clue': return sfx.select()
-      case 'buzz': return was.stage === 'answering' || (g.lastResult?.firstShot && !g.lastResult.passed) ? sfx.wrong() : sfx.open()
+      case 'buzz': return was.stage === 'answering' || (g.lastResult?.firstShot && !g.lastResult.passed) ? sfx.wrong() : holding ? sfx.reveal() : sfx.open()
       case 'answering': return sfx.buzz()
       case 'reveal': {
         const r = g.lastResult
-        if (r?.stone) return sfx.win()
+        if (r?.stone) return sfx.correct()
         if (r?.correct) return sfx.correct()
         if (r && !r.nobody && !r.correct) return sfx.wrong()
         return sfx.reveal()

@@ -46,6 +46,32 @@ const sq = await small.loadQuestions()
 if (sq.categories.length !== 1 || sq.categories[0].clues.length !== 2) fail(`questionsCsv not used: ${JSON.stringify(sq.categories)}`)
 ok('opts.questionsCsv is used')
 
+// ---- Name That Tune: an audio column plays a clip on the TV, the GM can replay / stop it ----
+process.env.MUSIC_DIR = path.join(tmp, 'music')
+fs.mkdirSync(path.join(process.env.MUSIC_DIR, 'tunes'), { recursive: true })
+fs.writeFileSync(path.join(process.env.MUSIC_DIR, 'tunes', 'song one.mp3'), 'x')
+const tuneCsv = path.join(tmp, 'tunes.csv')
+fs.writeFileSync(tuneCsv, 'category,value,question,answer,song\nTunes,100,Name that tune!,One,tunes/song one.mp3\nTunes,200,Name that tune!,Two,https://example.com/two.mp3\nTunes,300,Name that tune!,Three,missing.mp3\n')
+const tunes = new Room(nsp(), 'DOOM', { sheetUrl: '', questionsCsv: tuneCsv, stateFile: path.join(tmp, 'tunes.json'), dailyDoubles: 0 })
+const tq = await tunes.loadQuestions()
+const clips = tq.categories[0].clues.map(c => c.audio)
+if (clips[0] !== '/music/tunes/song%20one.mp3' || clips[1] !== 'https://example.com/two.mp3' || clips[2] !== null) fail(`clips: ${JSON.stringify(clips)}`)
+if (!String(tq.error || '').includes('missing.mp3')) fail(`no warning for the missing clip: ${tq.error}`)
+tunes.seedPlayer({ id: 't1', name: 'Tess', heroId: 'spider-man' })
+if (tunes.startGame()) fail('tunes: start')
+const tg = () => tunes.publicState().game
+if (tunes.game.select(0, 0)) fail('tunes: select')
+if (tg().active.audio !== '/music/tunes/song%20one.mp3' || tg().tune?.cmd !== 'play') fail(`clip should autoplay: ${JSON.stringify(tg().tune)}`)
+const n0 = tg().tune.n
+if (tunes.game.tuneCmd('stop') || tg().tune.cmd !== 'stop' || tg().tune.n !== n0 + 1) fail('GM stop')
+if (tunes.game.tuneCmd('play') || tg().tune.cmd !== 'play') fail('GM replay')
+tunes.game.nobody(); tunes.game.backToBoard()
+if (tg().tune !== null) fail('the clip should stop back on the board')
+if (!tunes.game.tuneCmd('play')) fail('tune with no clue in play should be refused')
+tunes.game.select(0, 2)
+if (tg().active.audio !== null || tg().tune !== null) fail('a clue without a clip has no tune')
+ok('Name That Tune: audio column (file in the music folder or URL) autoplays on the TV; GM replay/stop; missing file warns')
+
 // ---- seedPlayer ----
 room.seedPlayer({ id: 'p1', name: '  Anmol  ', heroId: 'spider-man' })
 room.seedPlayer({ id: 'p2', name: 'Priya', heroId: 'wolverine' })

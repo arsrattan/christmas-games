@@ -24,6 +24,7 @@ export default function HubGM() {
           <>
             <span className="party-gmbar-now"><span className="mono">Playing</span> {active.title}</span>
             <span className="spacer" />
+            <MusicControl state={state} act={act} />
             <ConfirmButton className="btn ghost small" onConfirm={() => act('lobby')} confirmLabel="Tap again: everyone back to the lobby">
               ← Party lobby
             </ConfirmButton>
@@ -32,6 +33,7 @@ export default function HubGM() {
           <>
             <span className="party-gmbar-now"><span className="mono">Party lobby</span> {state.players.length} here · code <b>{state.code}</b></span>
             <span className="spacer" />
+            <MusicControl state={state} act={act} />
             {state.games.map(g => (
               <button key={g.id} className={`btn small ${g.status === 'finished' ? 'ghost' : 'gold'}`} onClick={() => act('launch', { game: g.id })}>
                 ▶ {g.title}
@@ -43,6 +45,30 @@ export default function HubGM() {
       {active ? <GameView game={active.id} view="gm" /> : <Lobby state={state} act={act} />}
       {toast}
     </div>
+  )
+}
+
+/** Background music on the TV: on/off and volume (what plays comes from the config). */
+function MusicControl({ state, act }) {
+  const m = state.music
+  if (!m) return null
+  const scene = state.activeGame || 'lobby'
+  const has = (m.scenes?.[scene] || []).length > 0
+  const vol = Math.round((m.volume ?? 0.4) * 10)
+  const set = v => act('music', { volume: Math.max(0, Math.min(10, v)) / 10 })
+  return (
+    <span className="party-music" title={has ? 'Background music on the TV' : 'No music set for this screen (music: in the config)'}>
+      <button className={`btn small ${m.on && has ? 'sage' : 'ghost'}`} onClick={() => act('music', { on: !m.on })} disabled={!has}>
+        ♪ {m.on && has ? 'On' : 'Off'}
+      </button>
+      {m.on && has && (
+        <>
+          <button className="btn ghost small" onClick={() => set(vol - 1)} disabled={vol <= 0} aria-label="Quieter">−</button>
+          <span className="party-music-vol" aria-label={`Volume ${vol} of 10`}>{vol}</span>
+          <button className="btn ghost small" onClick={() => set(vol + 1)} disabled={vol >= 10} aria-label="Louder">+</button>
+        </>
+      )}
+    </span>
   )
 }
 

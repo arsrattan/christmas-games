@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url'
 import { Room, TITLE, describeQuestions } from './room.js'
 import { wire } from './sockets.js'
 import { flush, fileFor } from './persist.js'
+import { musicDir } from '../../shared/media-files.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3002
@@ -42,6 +43,8 @@ app.get('/api/roster', (_req, res) => {
 const photoDirs = [path.join(dist, 'photos'), path.join(__dirname, '..', 'client', 'public', 'photos')]
 const PHOTO_RE = /\.(svg|jpe?g|png|gif|webp|avif)$/i
 app.use('/photos', express.static(photoDirs[1]))
+// Background music files and Name That Tune clips (see music/README.md).
+app.use('/music', express.static(musicDir(), { fallthrough: false }))
 app.get('/api/photos', (_req, res) => {
   const names = new Set()
   for (const dir of photoDirs) {

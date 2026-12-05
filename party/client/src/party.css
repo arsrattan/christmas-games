@@ -100,3 +100,10 @@
   background: var(--bark); box-shadow: inset 0 0 0 2px var(--team); font-weight: 700;
 }
 .party-hint { font-size: .9rem; }
+
+/* sound button on the lobby TV (the games have their own in their header) */
+.party-sound { position: fixed; top: 2.2vh; right: 2vw; z-index: 5; }
+/* GM: background music on/off and volume */
+.party-music { display: inline-flex; align-items: center; gap: 4px; }
+.party-music .btn.small { min-width: 34px; }
+.party-music-vol { font-family: var(--display); color: var(--gold); min-width: 1.4em; text-align: center; }

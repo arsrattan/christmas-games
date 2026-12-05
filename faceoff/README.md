@@ -13,7 +13,7 @@ Socket.IO namespace `/faceoff`.
 
 | URL | Who | What |
 |---|---|---|
-| `/host` | TV | Lobby with join URL and code; in game, every player's showing card (up to 15 on a 16:9 screen), whose turn it is, the active wild, and the full-screen **FACE-OFF** splash showing what each player must name. Final standings with the Santa Cup banner. |
+| `/host` | TV | Lobby with join URL and code; in game, a card table: every player's seat around an oval (turn order runs clockwise from the top; sized to fit up to ~20 on a 16:9 screen), the draw deck with its count and the active wild card in the middle, a card flying from the deck to whoever flips, and the full-screen **FACE-OFF** splash showing what each player must name. Final standings with the Santa Cup banner. |
 | `/gm` | Game master | Two big "X wins" buttons per face-off (pinned to the bottom of the phone), skip, undo, flip for a player whose phone died, pause, end early, ±1 scores, kick, reset. |
 | `/` | Phones | Join (standalone: room code, name + character card), your card, a big **Flip** button on your turn, and during your face-off the category you need plus **They got me**. Keeps the screen awake. |
 

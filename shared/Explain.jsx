@@ -1,5 +1,6 @@
 import React, { Fragment, useEffect, useRef, useState } from 'react'
 import { RULES, MECHANICS } from './rules.js'
+import { sfx } from './sfx.js'
 import './explain.css'
 
 /** "**bold** text" -> React nodes. */
@@ -49,7 +50,9 @@ export function MechanicPopup({ game, intro, mode = 'phone', accent, icon = null
   const key = intro?.key
   const left = useIntroLeft(intro)
   const [closed, setClosed] = useState(null)
-  if (!m || !left || closed === key) return null
+  const showing = !!(m && left && closed !== key)
+  useEffect(() => { if (showing && mode === 'tv') sfx.card() }, [showing && key]) // eslint-disable-line
+  if (!showing) return null
   return (
     <div className={`mech-pop ${mode}`} role="dialog" aria-modal={mode === 'phone'} aria-labelledby="mech-title" style={accent ? { '--mech': accent } : undefined}>
       <div className="mech-card">

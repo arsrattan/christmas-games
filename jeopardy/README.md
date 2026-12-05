@@ -35,7 +35,7 @@ GM and phone views below and talks to the game over the `/jeopardy` Socket.IO na
    or Wrong (−half value, team locked out, buzzers reopen). **Skip first shot** opens the buzzers to
    every team, the old way.
    The first time each mechanic comes up (first shot, buzz-in after a miss, a stone, a Daily Double,
-   sitting out), the TV shows a card explaining it for ~11 seconds and phones show it until "Got it".
+   sitting out), the TV and every phone show a card explaining it for 8 seconds (phones can close it early with "Got it"). Buzzers stay shut until it closes, so everyone gets to read it.
    The rules text lives in `shared/rules.js` (also the lobby "How to play" panels).
 4. **Infinity Stone tile:** one per category. It looks like any other tile until it's picked. The TV
    shows a "Most likely to…" prompt about the picking team. Everyone *else* votes on their phones for
@@ -66,8 +66,11 @@ Before and After,200,Most likely to mess up installing IKEA furniture...,Room vo
 
 - `stone` is one of `Space, Mind, Reality, Power, Time, Soul`. Stone rows don't need an answer.
 - Up to 12 categories × 5 clues (100–500). The shipped board is 6 × 5 with one stone per category.
-- **Name That Tune:** the clue just says "Name that tune"; the answer (song and artist) is on the GM
-  console, and the GM plays the intro from their own phone or speaker.
+- **Name That Tune:** add an `audio` column (also accepted: `song`, `clip`) with a clip for the
+  row: a file in the `music/` folder (`tunes/mariah.mp3`) or an `https://` URL. The TV plays it
+  when the clue opens, with the background music paused; the GM console has **Play from the top**
+  and **Stop**. Rows without a clip work as before: the GM plays the intro from a phone or speaker.
+  See `music/README.md` (the repo is public: don't commit songs you can't share).
 - Edit the file and tap **Reload questions** in the GM lobby, or point `SHEET_CSV_URL` at a Google
   Sheet with the same columns (File → Share → Publish to web → CSV) to edit from your phone.
 

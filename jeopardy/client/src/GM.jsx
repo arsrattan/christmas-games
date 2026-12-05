@@ -124,6 +124,13 @@ function GamePanel({ state, act }) {
           <>
             <p className="muted"><b style={{ color: 'var(--gold-soft)' }}>{a.category}</b> for {a.value}{a.dailyDouble ? ' (Daily Double)' : ''}</p>
             <p className="gm-clue">{a.question}</p>
+            {a.audio && (
+              <div className="row gm-tune">
+                <span className="muted">♪ Song clip on the TV{g.tune?.cmd === 'play' ? ' (playing)' : ''}:</span>
+                <button className="btn gold small" onClick={() => act('tune', { cmd: 'play' })}>▶ Play from the top</button>
+                <button className="btn ghost small" onClick={() => act('tune', { cmd: 'stop' })}>■ Stop</button>
+              </div>
+            )}
             <div className="secret">
               <div className="k">Answer (secret)</div>
               <div className="v">{answer || '—'}</div>

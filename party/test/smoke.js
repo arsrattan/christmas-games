@@ -19,6 +19,10 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !(k in ENV) && !/^TEAM_\d+_/.test(k) && k !== 'PARTY_CONFIG'))
 BASE_ENV.PARTY_DOTENV = '0'
 BASE_ENV.INTRO_MS = '0'
+// a music folder with one (fake) track, for the music settings and the /music route
+BASE_ENV.MUSIC_DIR = path.join(TMP, 'music')
+fs.mkdirSync(BASE_ENV.MUSIC_DIR, { recursive: true })
+fs.writeFileSync(path.join(BASE_ENV.MUSIC_DIR, 'jingle.mp3'), 'ID3 not really an mp3')
 let server = null
 const clients = []
 function cleanup(code) {
@@ -106,6 +110,13 @@ const noFile = check({ PARTY_CONFIG: path.join(TMP, 'none.yaml'), TEAM_1_ICON: '
 if (!noFile.stdout.includes('roomCode  ZZ') || !noFile.stdout.includes('Avengers #d0433b  icon https://example.com/a.png') || !noFile.stdout.includes('X-Men')) fail(`env without a file:\n${noFile.stdout}`)
 ok('env vars override the file (title, code, game names, on/off, team color/icon, extra team) and warn by var name')
 
+const musicCfg = check({ MUSIC_VOLUME: '55', MUSIC_LOBBY: 'off', MUSIC_JEOPARDY: 'jingle.mp3, nope.mp3', MUSIC_FACEOFF: 'https://example.com/a.mp3,heroic' })
+const musicWant = ['music     volume 55; lobby: off; jeopardy: jingle.mp3; faceoff: a.mp3, heroic', 'MUSIC_JEOPARDY: "nope.mp3" not found']
+const musicMiss = musicWant.filter(w => !musicCfg.stdout.includes(w))
+if (musicMiss.length) fail(`music settings, missing ${JSON.stringify(musicMiss)}:\n${musicCfg.stdout}`)
+if (!check({}).stdout.includes('music     volume 30; lobby: carols; jeopardy: carols; faceoff: heroic')) fail('default music settings')
+ok('music: built-in tracks by default; env picks files from the music folder or URLs, per screen, and flags missing files')
+
 const serverLog = await start()
 if (!serverLog().includes('nope.png')) fail('server did not warn about the missing icon')
 const gm = client('/', { role: 'gm' })
@@ -126,6 +137,17 @@ await until('hub state', () => gm.state && tv.state)
   if (icon.status !== 200 || !icon.headers.get('content-type')?.includes('svg')) fail(`icon served as ${icon.status} ${icon.headers.get('content-type')}`)
   if ((await fetch(`${URL}/team-icons/../../package.json`)).status === 200) fail('icon route serves other files')
   ok('room code, title, game names, team colors and icons come from the config')
+
+  // background music: the TV gets the playlists; the GM can switch it off and set the volume
+  const m = tv.state.music
+  if (!m?.on || m.volume !== 0.3 || m.scenes?.lobby?.[0]?.id !== 'carols' || m.scenes?.faceoff?.[0]?.id !== 'heroic') fail(`music state: ${JSON.stringify(m)}`)
+  let r = await gm.act('music', { on: false, volume: 0.7 }); if (r?.error) fail(r.error)
+  await until('music off', () => tv.state.music.on === false && tv.state.music.volume === 0.7)
+  await gm.act('music', { on: true })
+  await until('music back on', () => tv.state.music.on === true)
+  if ((await fetch(`${URL}/music/jingle.mp3`)).status !== 200) fail('music file not served')
+  if ((await fetch(`${URL}/music/..%2fpackage.json`)).status === 200) fail('music route serves other files')
+  ok('music: the TV gets each screen\'s playlist, the GM turns it off/on and sets the volume, files are served from /music')
 }
 
 // ---- registration ----

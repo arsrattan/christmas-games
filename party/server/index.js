@@ -14,6 +14,7 @@ import { flush as flushJeopardy } from '../../jeopardy/server/persist.js'
 import { Room as FaceoffRoom } from '../../faceoff/server/room.js'
 import { wire as wireFaceoff } from '../../faceoff/server/sockets.js'
 import { loadSnapshot as loadFaceoff, flush as flushFaceoff } from '../../faceoff/server/persist.js'
+import { musicDir } from '../../shared/media-files.js'
 
 let config
 try {
@@ -170,6 +171,8 @@ app.get('/api/roster', (_req, res) => {
 const photoDir = path.join(REPO_ROOT, 'jeopardy', 'client', 'public', 'photos')
 const PHOTO_RE = /\.(svg|jpe?g|png|gif|webp|avif)$/i
 app.use('/photos', express.static(photoDir))
+// Background music files and Name That Tune clips (see music/README.md).
+app.use('/music', express.static(musicDir(), { fallthrough: false }))
 app.get('/api/photos', (_req, res) => {
   const names = fs.existsSync(photoDir) ? fs.readdirSync(photoDir).filter(f => PHOTO_RE.test(f)).sort() : []
   res.json(names.map(f => `/photos/${encodeURIComponent(f)}`))

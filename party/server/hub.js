@@ -20,6 +20,7 @@ export class Hub {
     this.launchedAt = null
     this.rev = 0
     this.onChange = null // persistence hook
+    this.music = { on: true, volume: config.music?.volume ?? 0.3 } // the GM can mute it or turn it down tonight
   }
 
   // ---- roster ----
@@ -136,6 +137,7 @@ export class Hub {
       games: this.gameList(),
       teams,
       players,
+      music: { on: this.music.on, volume: this.music.volume, scenes: this.config.music?.scenes || {} },
     }
   }
 
@@ -175,6 +177,15 @@ export class Hub {
         this.seedGames(p)
         return null
       }
+      case 'music': {
+        if (payload.on !== undefined) this.music.on = !!payload.on
+        if (payload.volume !== undefined) {
+          const v = Number(payload.volume)
+          if (!Number.isFinite(v)) return 'Volume should be a number'
+          this.music.volume = Math.round(Math.max(0, Math.min(1, v)) * 100) / 100
+        }
+        return null
+      }
       case 'reset-night': {
         // forget every guest (games keep their own state; reset those from their GM screens)
         for (const id of [...this.players.keys()]) this.kick(id)
@@ -189,6 +200,7 @@ export class Hub {
   toJSON() {
     return {
       activeGame: this.activeGame,
+      music: this.music,
       players: [...this.players.values()].map(({ id, name, heroId, joinedAt }) => ({ id, name, heroId, joinedAt })),
     }
   }
@@ -199,6 +211,10 @@ export class Hub {
       if (!p?.id || !cleanName(p.name)) continue
       const heroId = cleanHeroId(p.heroId) || null
       this.players.set(p.id, { id: p.id, name: cleanName(p.name), heroId, joinedAt: Number(p.joinedAt) || Date.now(), sockets: new Set() })
+    }
+    if (snap.music && typeof snap.music === 'object') {
+      this.music.on = snap.music.on !== false
+      if (Number.isFinite(snap.music.volume)) this.music.volume = Math.max(0, Math.min(1, snap.music.volume))
     }
     if (snap.activeGame && this.games[snap.activeGame] && this.config.games.find(g => g.id === snap.activeGame && g.enabled)) this.activeGame = snap.activeGame
     return this.players.size

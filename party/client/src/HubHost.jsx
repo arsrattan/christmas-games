@@ -5,6 +5,9 @@ import { Leaves } from '../../../jeopardy/client/src/components.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
 import { useFitBox } from '../../../shared/fit.js'
 import '../../../shared/explain.css'
+import { useMusic } from '../../../shared/music.js'
+import { useSoundToggle } from '../../../shared/audio.js'
+import { sfx } from '../../../shared/sfx.js'
 
 /** The TV: the party lobby between games, the launched game's TV view during one. */
 export default function HubHost() {
@@ -13,6 +16,7 @@ export default function HubHost() {
   useHello(() => ({ role: 'host' }), [])
   const splash = useLaunchSplash(state)
   useGameTheme(state?.activeGame)
+  useMusic(state?.music, state?.activeGame || 'lobby')
 
   if (!state) {
     return <div className="host"><Leaves /><div className="layer clue-screen"><p className="muted">Warming up…</p></div></div>
@@ -27,11 +31,15 @@ function Lobby({ state, connected }) {
   const n = state.players.length
   const mainRef = useRef(null)
   useFitBox(mainRef)
+  const [soundOn, toggleSound] = useSoundToggle(() => sfx.hello())
   return (
     <div className="host party-host">
       <div className="lights" aria-hidden="true" />
       <Leaves count={14} />
       {!connected && <div className="conn-pill">Reconnecting…</div>}
+      <button className="sound-btn party-sound" onClick={toggleSound} aria-label={soundOn ? 'Mute sound' : 'Turn sound on'} title={soundOn ? 'Mute' : 'Sound and music on'}>
+        {soundOn ? '🔊' : '🔇'}
+      </button>
       <main className="party-lobby layer fit-box" ref={mainRef}>
         <section className="party-left">
           <PartyTitle title={state.title} />
