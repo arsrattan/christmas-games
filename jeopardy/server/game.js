@@ -2,7 +2,8 @@ import { SLOTS } from './questions.js'
 import { STONES } from './stones.js'
 
 // Team Jeopardy engine. One instance per game (built fresh on start-game / reset).
-// Stages: board → clue (GM reads, buzzers shut) → buzz → answering → reveal → board …
+// Stages: board → clue (GM reads; the picking team gets the first shot) → reveal (they got it)
+//                      ↳ wrong or pass → buzz (other teams) → answering → reveal → board …
 //         board → wager → dd-clue → reveal (Daily Double: picking team only, no buzzers)
 //         board → stone → reveal (Infinity Stone: the room votes on a picking-team member)
 // The room owns players/teams/scores; this owns the board and the clue in play.
@@ -67,6 +68,10 @@ export class JeopardyGame {
     this.lockedTeamIds = []
     this.lastResult = null
     this.votes = new Map() // voterId -> candidateId (stone stage)
+    // pop-up explainers: each mechanic is introduced the first time it comes up in this game
+    this.runId = Date.now().toString(36)
+    this.seen = new Set()
+    this.intro = null // { id, key }
     const teams = room.teamList().filter(t => t.memberIds.length)
     this.pickingTeamId = teams.length ? teams[Math.floor(Math.random() * teams.length)].id : null
   }
@@ -122,6 +127,22 @@ export class JeopardyGame {
     this.votes = new Map()
     if (clue.stone && this.candidates().length) this.stage = 'stone'
     else this.stage = clue.dailyDouble && this.room.teams.has(this.pickingTeamId) ? 'wager' : 'clue'
+    if (this.stage === 'stone') this.introduce('stone')
+    else if (this.stage === 'wager') this.introduce('daily-double')
+    else if (this.sittingOutIds().length && !this.seen.has('sit-out')) this.introduce('sit-out')
+    else if (this.room.teams.has(this.pickingTeamId)) this.introduce('first-shot')
+  }
+
+  /** Flag a mechanic for the pop-up card, once per game. */
+  introduce(id) {
+    if (this.seen.has(id)) return
+    this.seen.add(id)
+    this.intro = { id, key: `${this.runId}:${id}` }
+  }
+
+  /** The picking team gets the first shot at a normal clue. */
+  hasFirstShot() {
+    return this.stage === 'clue' && this.room.teams.has(this.pickingTeamId) && !this.lockedTeamIds.includes(this.pickingTeamId)
   }
 
   // ---------- Infinity Stones ----------
@@ -190,9 +211,27 @@ export class JeopardyGame {
     this.stage = 'dd-clue'
   }
 
+  /** GM override: skip the first shot and open the buzzers to every team. */
   openBuzzers() {
     if (this.stage !== 'clue') return 'Buzzers can only open after the clue is read'
     this.stage = 'buzz'
+  }
+
+  /** The picking team passes on its first shot: no penalty, the other teams can buzz. */
+  pass() {
+    if (!this.hasFirstShot()) return 'Nobody is on a first shot'
+    this.firstShotMissed(0, true)
+  }
+
+  firstShotMissed(delta, passed) {
+    const teamId = this.pickingTeamId
+    if (delta) this.room.addTeamScore(teamId, delta)
+    this.lastResult = { correct: false, nobody: false, teamId, playerName: null, delta, firstShot: true, passed: !!passed }
+    this.lockedTeamIds.push(teamId)
+    if (this.eligibleTeamIds().length) {
+      this.stage = 'buzz'
+      this.introduce('steal')
+    } else this.finish(!delta) // no one else can buzz: a pass ends as "nobody", a miss keeps its result
   }
 
   buzz(player) {
@@ -210,6 +249,13 @@ export class JeopardyGame {
       const delta = correct ? this.wager : -this.wager
       this.room.addTeamScore(this.pickingTeamId, delta)
       this.lastResult = { correct: !!correct, nobody: false, teamId: this.pickingTeamId, playerName: null, delta }
+      return this.finish()
+    }
+    if (this.stage === 'clue') {
+      if (!this.hasFirstShot()) return 'Open the buzzers first'
+      if (!correct) return this.firstShotMissed(-Math.floor(clue.value / 2), false)
+      this.room.addTeamScore(this.pickingTeamId, clue.value)
+      this.lastResult = { correct: true, nobody: false, teamId: this.pickingTeamId, playerName: null, delta: clue.value, firstShot: true }
       return this.finish()
     }
     if (this.stage !== 'answering') return 'Nobody is answering'
@@ -252,6 +298,7 @@ export class JeopardyGame {
     this.active = null
     this.wager = null
     this.lockedTeamIds = []
+    this.intro = null
     this.stage = 'board'
     if (this.allDone()) return 'end'
   }
@@ -311,6 +358,8 @@ export class JeopardyGame {
       lockedTeamIds: [...this.lockedTeamIds],
       sittingOutIds: this.sittingOutIds(),
       lastResult: this.lastResult ? { ...this.lastResult } : null,
+      firstShot: this.hasFirstShot(),
+      intro: this.intro ? { ...this.intro } : null,
     }
   }
 

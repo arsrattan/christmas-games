@@ -276,6 +276,10 @@ if (fg.canUndo) {
   if (gm.state.phase !== 'end') fail('a late login changed the phase')
 }
 
+// pop-up cards: each mechanic introduced exactly once, the first time it happens
+const introKeys = new Map()
+for (const p of payloads) { const i = JSON.parse(p).game?.intro; if (i) introKeys.set(i.id, (introKeys.get(i.id) || new Set()).add(i.key)) }
+for (const id of ['faceoff', 'cascade', 'wild']) if (introKeys.get(id)?.size !== 1) fail(`pop-up card for ${id}: ${introKeys.get(id)?.size || 0} intros`)
 console.log(`PASS: ${flips} flips (${wildsSeen} wilds), ${faceoffs} face-offs, longest cascade ${maxChainSeen}, ${gmWins} GM taps, ${concessions} concessions`)
 console.log('  standings:', gm.state.standings.map(s => `${s.name} ${s.score}`).join(', '))
 for (const c of clients) c.s.close()

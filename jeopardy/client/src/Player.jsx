@@ -4,6 +4,7 @@ import { useWakeLock } from './wakeLock.js'
 import { Leaves, TitleMark, TeamMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
 import { HeroPicker, HeroBadge, useRoster } from '../../../shared/HeroPicker.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
+import { HowToPlay, MechanicPopup } from '../../../shared/Explain.jsx'
 
 /** Phone controller. */
 export default function Player() {
@@ -81,6 +82,11 @@ export default function Player() {
         {inRoom && you.teamId && <PhoneHead state={state} you={you} />}
         {body}
       </div>
+      {inRoom && state.phase === 'game' && state.game && (
+        <MechanicPopup game="jeopardy" mode="phone" intro={state.game.intro}
+          accent={state.game.intro?.id === 'stone' ? state.game.active?.stoneColor : undefined}
+          icon={state.game.intro?.id === 'stone' && state.game.active ? <Gem color={state.game.active.stoneColor} size={40} /> : null} />
+      )}
       {toast}
     </>
   )
@@ -191,6 +197,7 @@ function TeamLobby({ state, act, you }) {
         {you.isLeader ? 'You lead this team: you choose the clues and place wagers.' : 'Your team leader picks the clues. Everyone can buzz.'}
       </p>
       <p className="status" style={{ textAlign: 'center', margin: '0 auto' }}>Waiting for the game to start…</p>
+      <HowToPlay game="jeopardy" />
       <button className="btn ghost block" onClick={() => act('leave-team')}>Leave team</button>
     </div>
   )
@@ -296,13 +303,20 @@ function BuzzPanel({ state, act, you, picking, pickerTeam }) {
       status = picking ? 'Daily Double: your team answers out loud!' : `${pickerTeam?.name || 'Another team'} is answering the Daily Double.`
       break
     case 'clue':
-      status = sittingOut ? 'You sit this one out — it’s about you!' : locked ? 'Your team is locked out.' : 'Get ready… buzzers open in a moment.'
+      if (g.firstShot && picking) { status = 'First shot! Talk it over, then say your answer out loud (or pass).'; big = true }
+      else if (sittingOut) status = 'You sit this one out — it’s about you!'
+      else if (g.firstShot) status = `${pickerTeam?.name || 'The picking team'} answers first. If they miss, buzz in!`
+      else status = locked ? 'Your team is locked out.' : 'Get ready… buzzers open in a moment.'
       break
-    case 'buzz':
+    case 'buzz': {
+      const r = g.lastResult
+      const missed = r?.firstShot && r.teamId === you.teamId
       if (sittingOut) status = 'You sit this one out — it’s about you!'
+      else if (missed) status = r.passed ? 'Your team passed. The others can buzz now.' : 'Not quite. The others can buzz now.'
       else if (locked) status = 'Your team is locked out.'
-      else { status = 'Buzz in!'; big = true }
+      else { status = r?.firstShot ? `${pickerTeam?.name || 'They'} ${r.passed ? 'passed' : 'missed'}. Buzz in!` : 'Buzz in!'; big = true }
       break
+    }
     case 'answering':
       if (g.buzzed?.playerId === you.id) { status = 'You’re up! Say your answer out loud.'; big = true }
       else status = `${g.buzzed?.name || 'Someone'} is answering.`

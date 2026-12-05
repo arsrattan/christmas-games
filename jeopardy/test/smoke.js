@@ -93,6 +93,8 @@ if (r?.error) fail(`start: ${r.error}`)
 await wait(100)
 
 let played = 0, stones = 0
+const firstShot = { right: 0, wrong: 0, pass: 0, skip: 0 }
+const intros = new Set()
 for (let ci = 0; ci < 6; ci++) {
   for (let i = 0; i < 5; i++) {
     r = await gm.act('select', { cat: ci, idx: i }); if (r?.error) fail(`select ${ci}/${i}: ${r.error}`)
@@ -114,13 +116,40 @@ for (let ci = 0; ci < 6; ci++) {
     } else {
       if (g.stage !== 'clue') fail(`unexpected stage ${g.stage}`)
       if (tv.state.game.active.answer) fail('answer leaked to TV before reveal')
-      await gm.act('open-buzzers'); await wait(30)
-      const buzzer = phones[(ci + i) % phones.length]
-      r = await buzzer.act('buzz'); if (r?.error) fail(`buzz: ${r.error}`)
-      await wait(30)
-      await gm.act('judge', { correct: (i % 2) === 0 }); await wait(30)
-      if (gm.state.game?.stage === 'buzz') { await gm.act('nobody'); await wait(30) }
+      if (!g.firstShot) fail('picking team should get the first shot')
+      const picker = g.pickingTeamId
+      const score = id => gm.state.teams.find(t => t.id === id).score
+      const pickerPhone = phones.find(p => p.state.you.teamId === picker)
+      const out = new Set(g.sittingOutIds)
+      const otherPhone = phones.find(p => p.state.you.teamId !== picker && !out.has(p.state.you.id))
+      if (!(await pickerPhone.act('buzz'))?.error) fail('buzz allowed during the first shot')
+      const before = score(picker)
+      const mode = played % 4
+      if (mode === 0) { // first shot right: points, same team picks again
+        await gm.act('judge', { correct: true }); await wait(30)
+        if (gm.state.game.stage !== 'reveal' || score(picker) !== before + g.active.value || gm.state.game.pickingTeamId !== picker) fail('first shot right')
+        firstShot.right++
+      } else if (mode === 1 || mode === 2) { // wrong (−half) or pass (free): buzzers open to the others only
+        await gm.act(mode === 1 ? 'judge' : 'pass', { correct: false }); await wait(30)
+        const want = mode === 1 ? before - Math.floor(g.active.value / 2) : before
+        if (gm.state.game.stage !== 'buzz' || score(picker) !== want) fail(`first shot ${mode === 1 ? 'wrong' : 'pass'}: stage ${gm.state.game.stage}, score ${score(picker)} want ${want}`)
+        if (!(await pickerPhone.act('buzz'))?.error) fail('picking team buzzed after missing its first shot')
+        if (!otherPhone) fail('no other team to buzz')
+        r = await otherPhone.act('buzz'); if (r?.error) fail(`steal buzz: ${r.error}`)
+        await wait(30)
+        await gm.act('judge', { correct: true }); await wait(30)
+        if (gm.state.game.pickingTeamId !== otherPhone.state.you.teamId) fail('a steal should hand the pick to the stealing team')
+        mode === 1 ? firstShot.wrong++ : firstShot.pass++
+      } else { // GM skips the first shot: buzzers open to everyone
+        await gm.act('open-buzzers'); await wait(30)
+        r = await pickerPhone.act('buzz'); if (r?.error) fail(`buzz after skip: ${r.error}`)
+        await wait(30)
+        await gm.act('judge', { correct: false }); await wait(30)
+        if (gm.state.game?.stage === 'buzz') { await gm.act('nobody'); await wait(30) }
+        firstShot.skip++
+      }
     }
+    if (tv.state.game.intro) intros.add(tv.state.game.intro.id)
     played++
     await gm.act('back-to-board'); await wait(30)
   }
@@ -129,7 +158,9 @@ await wait(100)
 if (gm.state.phase !== 'end') fail(`phase is ${gm.state.phase}, expected end`)
 const held = gm.state.stones.filter(s => s.holder).length
 if (stones !== 6 || held !== 6) fail(`expected 6 stone votes / 6 holders, got ${stones} / ${held}`)
-console.log(`PASS: ${played} clues played, ${stones} stones awarded:`)
+for (const id of ['first-shot', 'steal', 'stone']) if (!intros.has(id)) fail(`no pop-up card for ${id} (saw ${[...intros]})`)
+if (Object.values(firstShot).some(n => !n)) fail(`first shot paths not all played: ${JSON.stringify(firstShot)}`)
+console.log(`PASS: ${played} clues played, ${stones} stones awarded, first shots ${JSON.stringify(firstShot)}, cards: ${[...intros].join(', ')}`)
 for (const s of gm.state.stones) console.log(`  ${s.stone.padEnd(8)} ${s.holder.name}`)
 console.log('  scores:', gm.state.teams.map(t => `${t.name} ${t.score}`).join(', '))
 cleanup(0)

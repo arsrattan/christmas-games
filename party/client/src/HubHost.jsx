@@ -1,8 +1,10 @@
-import React from 'react'
+import React, { useRef } from 'react'
 import { useHubState, useHello, useConnected, joinUrl } from './hub.js'
 import { GameView, PartyTitle, TeamIcon, Tonight, useTeamGroups, useLaunchSplash, Splash, useGameTheme } from './bits.jsx'
 import { Leaves } from '../../../jeopardy/client/src/components.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
+import { useFitBox } from '../../../shared/fit.js'
+import '../../../shared/explain.css'
 
 /** The TV: the party lobby between games, the launched game's TV view during one. */
 export default function HubHost() {
@@ -23,12 +25,14 @@ export default function HubHost() {
 function Lobby({ state, connected }) {
   const groups = useTeamGroups(state)
   const n = state.players.length
+  const mainRef = useRef(null)
+  useFitBox(mainRef)
   return (
     <div className="host party-host">
       <div className="lights" aria-hidden="true" />
       <Leaves count={14} />
       {!connected && <div className="conn-pill">Reconnecting…</div>}
-      <main className="party-lobby layer">
+      <main className="party-lobby layer fit-box" ref={mainRef}>
         <section className="party-left">
           <PartyTitle title={state.title} />
           <div className="lobby-join">

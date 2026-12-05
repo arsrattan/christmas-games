@@ -1,0 +1,51 @@
+/* "How to play" panels and the mechanic pop-up cards. Uses the theme tokens both games share. */
+
+.how-to-play h3 { color: var(--gold); margin: 0 0 .35em; }
+.how-overview { margin: 0 0 .6em; font-weight: 700; line-height: 1.35; }
+.how-to-play ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: .35em; line-height: 1.35; }
+.how-to-play li::marker { color: var(--gold); font-weight: 800; }
+.how-to-play b { color: var(--gold-soft); }
+.phone .how-to-play { font-size: 1rem; }
+
+/* pop-up */
+.mech-pop {
+  position: fixed; inset: 0; z-index: 80;
+  display: grid; place-items: center;
+  padding: 4vh 4vw;
+  background: rgba(5, 12, 9, .72);
+  backdrop-filter: blur(3px);
+}
+.mech-pop.phone { align-items: end; padding: 12px; }
+.mech-card {
+  width: min(100%, 34em);
+  max-height: 100%;
+  overflow: auto;
+  background: linear-gradient(180deg, var(--bark-2), var(--bark));
+  border-radius: var(--r-lg);
+  box-shadow: inset 0 0 0 2px var(--mech), 0 20px 60px rgba(0, 0, 0, .55);
+  padding: 1.2em 1.4em 1.3em;
+  display: flex; flex-direction: column; gap: .7em;
+  text-align: left;
+}
+.mech-pop { --mech: var(--gold); }
+.mech-pop.tv .mech-card { font-size: min(1.25em, 3.2vh); width: min(92vw, 30em); }
+.mech-eyebrow { font-family: var(--mono); font-size: .72em; letter-spacing: .14em; text-transform: uppercase; color: var(--cream-dim); }
+.mech-head { display: flex; align-items: center; gap: .5em; }
+.mech-title { font-family: var(--display); text-transform: uppercase; font-size: 2.1em; line-height: 1; margin: 0; color: var(--mech); }
+.mech-lines { margin: 0; padding-left: 1.1em; display: flex; flex-direction: column; gap: .45em; line-height: 1.38; color: var(--cream); }
+.mech-lines li::marker { color: var(--mech); }
+.mech-lines b { color: var(--gold-soft); }
+.phone .mech-lines, .mech-pop.phone .mech-lines { font-size: 1.05rem; }
+.mech-timer { height: 5px; border-radius: 99px; background: rgba(255, 255, 255, .12); overflow: hidden; margin-top: .2em; position: relative; }
+.mech-timer::after { content: ''; position: absolute; inset: 0; background: var(--mech); transform-origin: left; animation: mech-run var(--ms) linear forwards; }
+@keyframes mech-run { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  .mech-card { animation: mech-in .35s cubic-bezier(.2, 1.3, .4, 1) both; }
+}
+@keyframes mech-in { from { transform: translateY(16px) scale(.96); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* team images that failed to load fall back to a color dot */
+.team-dot { display: inline-block; width: .9em; height: .9em; border-radius: 50%; flex: none; vertical-align: middle; }
+
+/* auto-fit boxes (see fit.js): everything inside scales with --fit */
+.fit-box { position: relative; font-size: calc(1em * var(--fit, 1)); }

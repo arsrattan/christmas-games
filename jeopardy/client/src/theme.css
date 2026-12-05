@@ -620,3 +620,8 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 .lobby .team-grid { flex: none; }
 .lobby-photo { flex: 1 1 0; min-height: 0; overflow: hidden; }
 .lobby-photo img { height: 100%; max-height: 34vh; }
+
+/* TV text scales with the shorter side, so a wide or short window (a laptop browser) doesn't
+   overflow; anything still too big is shrunk to fit by shared/fit.js. */
+.host { font-size: clamp(14px, min(1.6vw, 2.9vh), 34px); }
+.lobby-how { margin-top: 2.4vh; font-size: .8em; flex: none; }

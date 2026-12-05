@@ -28,8 +28,15 @@ GM and phone views below and talks to the game over the `/jeopardy` Socket.IO na
    the hero and its power; the TV lobby and GM console show each player's hero after their name.
    This is the one login of the night: the hero list lives in `shared/heroes.js` (`npm run heroes:check`).
 2. GM taps **Start game**. A random team picks first.
-3. **Normal clue:** GM reads it, taps **Open buzzers**, the first buzz answers out loud, GM taps
-   Correct (+value, that team picks next) or Wrong (−half value, team locked out, buzzers reopen).
+3. **Normal clue, first shot:** GM reads it and the **picking team answers first** (they talk it over
+   and say it out loud). GM taps Correct (+value, they pick again), Wrong (−half value) or **They pass**
+   (no penalty). After a wrong answer or a pass the picking team is locked out and the buzzers open for
+   the **other** teams: the first buzz answers out loud, GM taps Correct (+value, that team picks next)
+   or Wrong (−half value, team locked out, buzzers reopen). **Skip first shot** opens the buzzers to
+   every team, the old way.
+   The first time each mechanic comes up (first shot, buzz-in after a miss, a stone, a Daily Double,
+   sitting out), the TV shows a card explaining it for ~11 seconds and phones show it until "Got it".
+   The rules text lives in `shared/rules.js` (also the lobby "How to play" panels).
 4. **Infinity Stone tile:** one per category. It looks like any other tile until it's picked. The TV
    shows a "Most likely to…" prompt about the picking team. Everyone *else* votes on their phones for
    one person on that team. GM taps **Close vote and award** (or taps a name to break a tie). The winner

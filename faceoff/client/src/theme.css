@@ -712,3 +712,7 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 .fo-team-icon { width: 1.3em; height: 1.3em; object-fit: contain; border-radius: 4px; flex: none; vertical-align: middle; }
 .fo-hero-tag .fo-team-icon, .fo-you-hero .fo-team-icon, .fo-side-hero .fo-team-icon { margin-right: .3em; }
 .fo-seat-head .fo-team-icon { align-self: center; }
+
+/* TV text scales with the shorter side, so a wide or short window (a laptop browser) doesn't
+   overflow; anything still too big is shrunk to fit by shared/fit.js. */
+.host { font-size: clamp(14px, min(1.6vw, 2.9vh), 34px); }

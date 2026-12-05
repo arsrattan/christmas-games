@@ -1,3 +1,4 @@
+import { TeamImg } from '../../../shared/TeamImg.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { heroById, FACTIONS } from '../../../shared/heroes.js'
 
@@ -23,7 +24,7 @@ export function factionOf(teams, heroId) {
 }
 
 /** The faction's icon, if the hub configured one. */
-export const TeamIcon = ({ team }) => (team?.icon ? <img className="team-icon fo-team-icon" src={team.icon} alt="" /> : null)
+export const TeamIcon = ({ team }) => (team?.icon ? <TeamImg team={team} className="team-icon fo-team-icon" /> : null)
 
 const LEAF_GLYPHS = ['❄', '✦', '❅', '·', '❆']
 
