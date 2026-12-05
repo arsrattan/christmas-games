@@ -1,0 +1,46 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Party settings. The server reads this file once when it starts:
+#  edit, save, restart (`npm start`, or redeploy on Railway).
+#  Env vars win over this file: ROOM_CODE, PORT, PARTY_CONFIG (another file).
+#  Check your edits without starting anything:  npm run config:check
+# ─────────────────────────────────────────────────────────────────────────────
+
+# The party's name, big on the TV lobby.
+title: "Avengers: Merry Doomsday"
+
+# What guests type on their phones to join. 2–8 letters or numbers.
+roomCode: DOOM
+
+# The night's games, in the order the GM sees them.
+#   title        what the TV, phones and GM call it
+#   enabled      false hides it from the GM's launcher
+#   sheetCsvUrl  optional Google Sheet published as CSV (File → Share → Publish to web → CSV)
+#                Jeopardy columns: category,value,question,answer,stone
+#                Face-Off columns: category,symbol
+games:
+  jeopardy:
+    title: "MCU Jeopardy"
+    enabled: true
+    sheetCsvUrl: ""
+  faceoff:
+    title: "Multiverse Face-Off"
+    enabled: true
+    sheetCsvUrl: ""
+    wilds: 6                      # wild cards in the deck (0–12)
+
+# Teams. These are the factions on the character cards, so guests land on their team
+# automatically when they pick their card. Keep the names matching the cards' factions
+# (Avengers, X-Men, Fantastic Four), or nobody gets auto-placed.
+#   color  any CSS color
+#   icon   an image file in this repo (path from the repo root, e.g. assets/icons/my-team.png)
+#          or a full https:// URL. svg, png, jpg, gif and webp all work. Leave it out for a plain dot.
+teams:
+  - name: Avengers
+    color: "#d0433b"
+    icon: assets/icons/avengers.svg
+  - name: X-Men
+    color: "#e7b93c"
+    icon: assets/icons/x-men.svg
+  - name: Fantastic Four
+    color: "#4a9fe8"
+    icon: assets/icons/fantastic-four.svg

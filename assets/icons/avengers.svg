@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Placeholder team icon (original art): a heater shield with a lightning bolt. Swap in your own image. -->
+  <path d="M32 3 56 11v17c0 15-10 26-24 33C18 54 8 43 8 28V11z" fill="#d0433b" stroke="#f1ebda" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M35 13 21 35h10l-4 16 16-24H32z" fill="#f1ebda"/>
+</svg>
