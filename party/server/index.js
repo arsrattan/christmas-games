@@ -5,7 +5,7 @@ import http from 'http'
 import { Server } from 'socket.io'
 import path from 'path'
 import fs from 'fs'
-import { loadConfig, REPO_ROOT } from './config.js'
+import { loadConfig, loadDotEnv, REPO_ROOT } from './config.js'
 import { Hub } from './hub.js'
 import { cleanHeroId } from '../../shared/heroes.js'
 import { Room as JeopardyRoom } from '../../jeopardy/server/room.js'
@@ -17,11 +17,13 @@ import { loadSnapshot as loadFaceoff, flush as flushFaceoff } from '../../faceof
 
 let config
 try {
+  if (loadDotEnv()) console.log('[config] read .env')
   config = loadConfig()
 } catch (e) {
   console.error(`\n[config] ${e.message}\nFix party.config.yaml (npm run config:check) and start again.\n`)
   process.exit(1)
 }
+if (config.envUsed.length) console.log(`[config] from env: ${config.envUsed.join(', ')}`)
 for (const w of config.warnings) console.warn(`[config] ${w}`)
 
 const PORT = Number(process.env.PORT) || 3000

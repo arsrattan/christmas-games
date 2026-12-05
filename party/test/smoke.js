@@ -7,6 +7,7 @@ import { io } from 'socket.io-client'
 import os from 'os'
 import path from 'path'
 import fs from 'fs'
+import { ENV } from '../server/config.js'
 
 const PORT = 3997
 const URL = `http://localhost:${PORT}`
@@ -14,6 +15,9 @@ const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'party-smoke-'))
 const DATA = path.join(TMP, 'data')
 const CONFIG = path.join(TMP, 'party.config.yaml')
 const wait = ms => new Promise(r => setTimeout(r, ms))
+// the shell's own party settings (or a local .env) mustn't change what this checks
+const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !(k in ENV) && !/^TEAM_\d+_/.test(k) && k !== 'PARTY_CONFIG'))
+BASE_ENV.PARTY_DOTENV = '0'
 let server = null
 const clients = []
 function cleanup(code) {
@@ -42,9 +46,9 @@ teams:
     icon: assets/icons/nope.png
 `)
 
-async function start() {
+async function start(extraEnv = {}) {
   server = spawn(process.execPath, ['party/server/index.js'], {
-    env: { ...process.env, PORT: String(PORT), PARTY_CONFIG: CONFIG, PARTY_DATA_DIR: DATA, ROOM_CODE: '', SEED: '3' },
+    env: { ...BASE_ENV, PORT: String(PORT), PARTY_CONFIG: CONFIG, PARTY_DATA_DIR: DATA, SEED: '3', ...extraEnv },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   let log = ''
@@ -79,9 +83,27 @@ const until = async (what, fn, ms = 3000) => {
 }
 
 // ---- config ----
-const cfg = spawnSync(process.execPath, ['party/server/config.js'], { env: { ...process.env, PARTY_CONFIG: CONFIG, ROOM_CODE: '' }, encoding: 'utf8' })
+const check = env => spawnSync(process.execPath, ['party/server/config.js'], { env: { ...BASE_ENV, PARTY_CONFIG: CONFIG, ...env }, encoding: 'utf8' })
+const cfg = check({})
 if (cfg.status !== 0 || !cfg.stdout.includes('roomCode  XMAS') || !cfg.stdout.includes('icon file "assets/icons/nope.png" not found')) fail(`config:check output:\n${cfg.stdout}${cfg.stderr}`)
 ok('config:check reads the file and flags the missing icon')
+
+const envCfg = check({
+  PARTY_TITLE: 'Env Party', ROOM_CODE: 'elf9', JEOPARDY_TITLE: 'Env Jeopardy', FACEOFF_ENABLED: 'no', FACEOFF_WILDS: '20',
+  TEAM_2_COLOR: '#123456', TEAM_3_ICON: 'https://example.com/ff.png', TEAM_4_NAME: 'Guardians', TEAM_4_ICON: 'assets/icons/missing.svg',
+  JEOPARDY_ENABLED: 'maybe',
+})
+const want = [
+  'overridden by env:', 'title     Env Party', 'roomCode  ELF9', 'jeopardy: "Env Jeopardy"', 'faceoff: "Gem Clash" (disabled)',
+  'team      X-Men #123456', 'Fantastic Four #00f  icon https://example.com/ff.png', 'team      Guardians',
+  'FACEOFF_WILDS should be a whole number', 'Team "Guardians" (TEAM_4_ICON): icon file "assets/icons/missing.svg" not found',
+  'JEOPARDY_ENABLED="maybe" should be true or false',
+]
+const miss = want.filter(w => !envCfg.stdout.includes(w))
+if (envCfg.status !== 0 || miss.length) fail(`env overrides, missing ${JSON.stringify(miss)}:\n${envCfg.stdout}${envCfg.stderr}`)
+const noFile = check({ PARTY_CONFIG: path.join(TMP, 'none.yaml'), TEAM_1_ICON: 'https://example.com/a.png', ROOM_CODE: 'ZZ' })
+if (!noFile.stdout.includes('roomCode  ZZ') || !noFile.stdout.includes('Avengers #d0433b  icon https://example.com/a.png') || !noFile.stdout.includes('X-Men')) fail(`env without a file:\n${noFile.stdout}`)
+ok('env vars override the file (title, code, game names, on/off, team color/icon, extra team) and warn by var name')
 
 const serverLog = await start()
 if (!serverLog().includes('nope.png')) fail('server did not warn about the missing icon')
@@ -222,10 +244,15 @@ for (const c of clients) c.s.disconnect()
 clients.length = 0
 await stop()
 if (!fs.existsSync(path.join(DATA, 'hub.json'))) fail('hub.json not written')
-await start()
+const log2 = await start({ PARTY_TITLE: 'Env Party', JEOPARDY_TITLE: 'Env Jeopardy', TEAM_1_ICON: 'https://example.com/a.png' })
 const gm2 = client('/', { role: 'gm' })
 await gm2.ready
 await until('restored hub', () => gm2.state)
+const j2 = gm2.state.games.find(g => g.id === 'jeopardy')
+if (gm2.state.title !== 'Env Party' || j2?.title !== 'Env Jeopardy' || gm2.state.teams[0]?.icon !== 'https://example.com/a.png') {
+  fail(`env not applied to the live hub: ${JSON.stringify({ title: gm2.state.title, j: j2?.title, icon: gm2.state.teams[0]?.icon })} ${log2()}`)
+}
+ok('a server started with env vars shows them on every screen')
 if (gm2.state.players.length !== 6 || gm2.state.activeGame !== 'faceoff') fail(`restore: ${gm2.state.players.length} guests, active ${gm2.state.activeGame}`)
 const back = client('/', { role: 'player', playerId: 'g1', name: 'Anmol', heroId: 'spider-man' })
 await back.ready
@@ -249,7 +276,7 @@ for (const c of clients) c.s.disconnect()
 clients.length = 0
 await stop()
 fs.writeFileSync(CONFIG, 'title: "ok"\nteams:\n  - name: [unclosed\n')
-const bad = spawnSync(process.execPath, ['party/server/index.js'], { env: { ...process.env, PORT: String(PORT), PARTY_CONFIG: CONFIG, PARTY_DATA_DIR: DATA }, encoding: 'utf8', timeout: 8000 })
+const bad = spawnSync(process.execPath, ['party/server/index.js'], { env: { ...BASE_ENV, PORT: String(PORT), PARTY_CONFIG: CONFIG, PARTY_DATA_DIR: DATA }, encoding: 'utf8', timeout: 8000 })
 if (bad.status === 0 || !/line \d+/.test(bad.stderr)) fail(`bad YAML should stop the server with a line number:\n${bad.stderr}`)
 ok('invalid YAML stops the server with the line number')
 

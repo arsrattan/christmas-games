@@ -6,6 +6,7 @@ Games and printables for the 2026 Christmas parties. Doom has declared war on th
 |---|---|
 | [`party/`](party/) | **The party hub**: one URL, one room code. Guests sign in once with their name and character card; the GM launches each game and every TV and phone follows |
 | [`party.config.yaml`](party.config.yaml) | **Your settings**: room code, party title, game names, team colors and team icons |
+| [`.env.example`](.env.example) | The same settings as env vars (for Railway's Variables page, or a local `.env`) |
 | [`jeopardy/`](jeopardy/) | **MCU Jeopardy**: team Jeopardy on the TV, phones as buzzers, six hidden Infinity Stone tiles decided by a room vote |
 | [`faceoff/`](faceoff/) | **Multiverse Face-Off**: flip category cards from your phone; matching gems face off and race to name an example of each other's category. Cascades, wilds, the GM judges |
 | [`shared/`](shared/) | The character cards as data (`heroes.js`) and the phone card picker |
@@ -43,7 +44,9 @@ Late arrivals sign in any time, even mid-game, and land in whatever's running. T
 guest's card or remove them. Phones remember their sign-in, and the server saves everything to
 `party/.data/`, so a restart or a dead phone doesn't lose anyone.
 
-## Your settings: `party.config.yaml`
+## Your settings: `party.config.yaml` or env vars
+
+Two ways to set the same things; use either or both. Env vars win over the file, setting by setting.
 
 Edit [`party.config.yaml`](party.config.yaml), then restart (`npm start`, or redeploy):
 
@@ -67,7 +70,30 @@ teams:
 - `npm run config:check` prints what the server will use and flags typos (a missing icon file,
   a bad color, an odd room code) without starting anything. A broken file stops the server with the
   line number; anything else falls back to the default and shows a warning on the GM page.
-- The `ROOM_CODE` env var, if set, overrides the file.
+
+### Env vars
+
+Every setting has an env var, listed in [`.env.example`](.env.example). Set one and it overrides
+that setting in the file; leave it unset or empty and the file's value stands.
+
+| Env var | Setting |
+|---|---|
+| `PARTY_TITLE` | Party name on the TV |
+| `ROOM_CODE` | Room code (2–8 letters or numbers) |
+| `JEOPARDY_TITLE`, `FACEOFF_TITLE` | Game names |
+| `JEOPARDY_ENABLED`, `FACEOFF_ENABLED` | `true` / `false` |
+| `JEOPARDY_SHEET_CSV_URL`, `FACEOFF_SHEET_CSV_URL` | Google Sheet published as CSV |
+| `FACEOFF_WILDS` | Wild cards in the Face-Off deck (0–12) |
+| `TEAM_1_NAME`, `TEAM_1_COLOR`, `TEAM_1_ICON` | Team 1 (file order: 1 Avengers, 2 X-Men, 3 Fantastic Four). Same for `TEAM_2_…`, `TEAM_3_…`; a higher number adds a team |
+
+- **On Railway:** service → **Variables** → **Raw Editor**, paste the lines you want from
+  `.env.example`, deploy. For team icons, an `https://` image URL is easiest (or a path to an
+  image you've committed to the repo).
+- **Locally:** `cp .env.example .env` and edit it. `npm start`, `npm run dev` and
+  `npm run config:check` read it; `.env` is git-ignored. Put quotes around `#hex` colors in a `.env`
+  file (`TEAM_1_COLOR="#d0433b"`), since a bare `#` starts a comment.
+- `npm run config:check` lists which settings came from env vars, and warnings name the env var
+  that holds a bad value. The server log prints the same at startup.
 
 ## Before the party
 
@@ -85,7 +111,9 @@ Each game still runs on its own too (`npm run jeopardy:start`, `npm run faceoff:
 One service from this repo. Build: `npm install && npm run build`. Start: `npm start`. Railway sets
 `PORT`. Websockets are required, so serverless hosts (Vercel, Netlify) won't work.
 
-Settings come from `party.config.yaml` in the repo: commit your edits and Railway redeploys. A
+Settings: either commit edits to `party.config.yaml` (Railway redeploys), or set env vars on the
+service's Variables page (see [Env vars](#env-vars); changing one redeploys). A good split: leave the
+file as the defaults and put tonight's room code, names and icon URLs in Railway's variables. A
 redeploy clears `party/.data/`, but phones sign themselves back in (same name and card) when they
 reconnect, unless someone else took that name or card meanwhile. To keep the save across redeploys,
 attach a Railway volume and set `PARTY_DATA_DIR` to its mount path.

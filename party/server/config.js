@@ -1,6 +1,7 @@
-// Loads party.config.yaml (see the comments in that file). Never throws for a bad value: it
-// falls back to the default and records a warning that the GM console and the server log show.
-// Only a file that isn't valid YAML at all stops the server, with the line number.
+// Loads party.config.yaml (see the comments in that file), then lets env vars override any of it
+// (see ENV below), so a host like Railway can be configured from its Variables page alone.
+// Never throws for a bad value: it falls back to the default and records a warning that the GM
+// console and the server log show. Only a file that isn't valid YAML stops the server.
 import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
@@ -25,6 +26,68 @@ const DEFAULTS = {
   ],
 }
 
+// Env var -> setting. Unset or empty means "use the file". Teams are numbered in file order
+// (1 = the first team in party.config.yaml); a number past the end adds a team.
+export const ENV = {
+  PARTY_TITLE: 'title',
+  ROOM_CODE: 'roomCode',
+  JEOPARDY_TITLE: 'games.jeopardy.title',
+  JEOPARDY_ENABLED: 'games.jeopardy.enabled',
+  JEOPARDY_SHEET_CSV_URL: 'games.jeopardy.sheetCsvUrl',
+  FACEOFF_TITLE: 'games.faceoff.title',
+  FACEOFF_ENABLED: 'games.faceoff.enabled',
+  FACEOFF_SHEET_CSV_URL: 'games.faceoff.sheetCsvUrl',
+  FACEOFF_WILDS: 'games.faceoff.wilds',
+}
+const TEAM_ENV = /^TEAM_(\d{1,2})_(NAME|COLOR|ICON)$/
+const MAX_TEAMS = 12
+const BOOL = { true: true, yes: true, on: true, 1: true, false: false, no: false, off: false, 0: false }
+
+/** Copies env overrides onto the parsed file. Returns { raw, from: Map(setting -> env var) }. */
+function applyEnv(fileRaw, env, warnings) {
+  const raw = structuredClone(fileRaw)
+  const from = new Map()
+  for (const [name, key] of Object.entries(ENV)) {
+    let v = env[name]?.trim()
+    if (!v) continue
+    if (key.endsWith('.enabled')) {
+      if (!(v.toLowerCase() in BOOL)) { warnings.push(`${name}="${v}" should be true or false; ignored.`); continue }
+      v = BOOL[v.toLowerCase()]
+    }
+    const parts = key.split('.')
+    let o = raw
+    for (const p of parts.slice(0, -1)) o = o[p] && typeof o[p] === 'object' && !Array.isArray(o[p]) ? o[p] : (o[p] = {})
+    o[parts.at(-1)] = v
+    from.set(key, name)
+  }
+  const teamVars = Object.keys(env).filter(k => TEAM_ENV.test(k) && env[k]?.trim()).sort()
+  if (teamVars.length) {
+    if (!Array.isArray(raw.teams)) raw.teams = raw.teams === undefined ? structuredClone(DEFAULTS.teams) : []
+    for (const name of teamVars) {
+      const [, n, field] = name.match(TEAM_ENV)
+      const i = Number(n) - 1
+      if (i < 0 || i >= MAX_TEAMS) { warnings.push(`${name}: teams are numbered 1–${MAX_TEAMS}; ignored.`); continue }
+      while (raw.teams.length <= i) raw.teams.push({})
+      if (!raw.teams[i] || typeof raw.teams[i] !== 'object') raw.teams[i] = {}
+      raw.teams[i][field.toLowerCase()] = env[name].trim()
+      from.set(`teams.${i}.${field.toLowerCase()}`, name)
+    }
+  }
+  return { raw, from }
+}
+
+/**
+ * Local convenience: reads KEY=value lines from .env at the repo root into process.env, the same
+ * variables you'd set on Railway. Variables already set in the real environment win.
+ * PARTY_DOTENV=0 skips it (the tests do, so a local .env can't change what they check).
+ */
+export function loadDotEnv() {
+  const f = path.join(REPO_ROOT, '.env')
+  if (process.env.PARTY_DOTENV === '0' || !fs.existsSync(f)) return null
+  process.loadEnvFile(f)
+  return f
+}
+
 export function configFile() {
   return path.resolve(REPO_ROOT, process.env.PARTY_CONFIG || 'party.config.yaml')
 }
@@ -36,7 +99,7 @@ const str = (v, max) => (typeof v === 'string' || typeof v === 'number' ? String
  *           iconFiles: Map(servedPath -> absolute file), warnings: string[], file }.
  * Local icons are served at /team-icons/<n>-<name>; URLs pass through.
  */
-export function loadConfig(file = configFile()) {
+export function loadConfig(file = configFile(), env = process.env) {
   const warnings = []
   let raw = {}
   if (fs.existsSync(file)) {
@@ -48,14 +111,18 @@ export function loadConfig(file = configFile()) {
     raw = doc.toJS() || {}
     if (typeof raw !== 'object' || Array.isArray(raw)) { warnings.push('The config file should be a list of settings; using defaults.'); raw = {} }
   } else {
-    warnings.push(`No ${path.relative(REPO_ROOT, file)}; using the built-in defaults.`)
+    warnings.push(`No ${path.relative(REPO_ROOT, file)}; using the built-in defaults and env vars.`)
   }
+  const applied = applyEnv(raw, env, warnings)
+  raw = applied.raw
+  // name a setting the way the user wrote it: the env var if it came from one
+  const where = key => applied.from.get(key) || key
 
   const title = str(raw.title, 60) || DEFAULTS.title
 
-  let roomCode = str(process.env.ROOM_CODE || raw.roomCode, 20).toUpperCase().replace(/\s+/g, '')
+  let roomCode = str(raw.roomCode, 20).toUpperCase().replace(/\s+/g, '')
   if (!/^[A-Z0-9]{2,8}$/.test(roomCode)) {
-    if (roomCode) warnings.push(`roomCode "${roomCode}" should be 2–8 letters or numbers; using ${DEFAULTS.roomCode}.`)
+    if (roomCode) warnings.push(`${where('roomCode')} "${roomCode}" should be 2–8 letters or numbers; using ${DEFAULTS.roomCode}.`)
     roomCode = DEFAULTS.roomCode
   }
 
@@ -69,13 +136,13 @@ export function loadConfig(file = configFile()) {
       sheetCsvUrl: str(g.sheetCsvUrl, 500),
     }
     if (out.sheetCsvUrl && !/^https?:\/\//i.test(out.sheetCsvUrl)) {
-      warnings.push(`games.${id}.sheetCsvUrl should start with https://; ignoring it.`)
+      warnings.push(`${where(`games.${id}.sheetCsvUrl`)} should start with https://; ignoring it.`)
       out.sheetCsvUrl = ''
     }
     if (id === 'faceoff') {
       const w = g.wilds === undefined ? d.wilds : Number(g.wilds)
       out.wilds = Number.isInteger(w) && w >= 0 && w <= 12 ? w : d.wilds
-      if (out.wilds !== w) warnings.push(`games.faceoff.wilds should be a whole number 0–12; using ${d.wilds}.`)
+      if (out.wilds !== w) warnings.push(`${where('games.faceoff.wilds')} should be a whole number 0–12; using ${d.wilds}.`)
     }
     return out
   })
@@ -89,31 +156,32 @@ export function loadConfig(file = configFile()) {
   if (raw.teams !== undefined && !Array.isArray(raw.teams)) warnings.push('teams should be a list (each line starting with "- name:"); using none.')
   const seen = new Set()
   const teams = []
+  const via = (i, field) => (applied.from.has(`teams.${i}.${field}`) ? ` (${applied.from.get(`teams.${i}.${field}`)})` : '')
   rawTeams.forEach((t, i) => {
     const name = str(t?.name, 24)
-    if (!name) return warnings.push(`teams #${i + 1} has no name; skipped.`)
+    if (!name) return warnings.push(`Team #${i + 1} has no name (TEAM_${i + 1}_NAME or teams in the file); skipped.`)
     if (seen.has(name.toLowerCase())) return warnings.push(`Team "${name}" is listed twice; kept the first.`)
     seen.add(name.toLowerCase())
     let color = str(t.color, 40)
-    if (color && !isColor(color)) { warnings.push(`Team "${name}": "${color}" isn't a color; using the default.`); color = '' }
-    teams.push({ name, color: color || DEFAULTS.teams[teams.length % DEFAULTS.teams.length].color, icon: resolveIcon(t.icon, name, teams.length, iconFiles, warnings) })
+    if (color && !isColor(color)) { warnings.push(`Team "${name}"${via(i, 'color')}: "${color}" isn't a color; using the default.`); color = '' }
+    teams.push({ name, color: color || DEFAULTS.teams[teams.length % DEFAULTS.teams.length].color, icon: resolveIcon(t.icon, `"${name}"${via(i, 'icon')}`, teams.length, iconFiles, warnings) })
   })
 
-  return { title, roomCode, games, teams, iconFiles, warnings, file }
+  return { title, roomCode, games, teams, iconFiles, warnings, file, envUsed: [...new Set(applied.from.values())] }
 }
 
 function isColor(c) {
   return /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) || /^(rgb|rgba|hsl|hsla|oklch|color-mix)\(.+\)$/i.test(c) || /^[a-z]{3,20}$/i.test(c)
 }
 
-function resolveIcon(rawIcon, team, n, iconFiles, warnings) {
+function resolveIcon(rawIcon, label, n, iconFiles, warnings) {
   const ref = str(rawIcon, 500)
   if (!ref) return null
   if (/^https?:\/\//i.test(ref)) return ref
   const abs = path.resolve(REPO_ROOT, ref)
-  if (!abs.startsWith(REPO_ROOT + path.sep)) { warnings.push(`Team "${team}": icon must be inside the repo or an https:// URL.`); return null }
-  if (!IMAGE_RE.test(abs)) { warnings.push(`Team "${team}": icon "${ref}" isn't an image (svg, png, jpg, gif, webp).`); return null }
-  if (!fs.existsSync(abs)) { warnings.push(`Team "${team}": icon file "${ref}" not found.`); return null }
+  if (!abs.startsWith(REPO_ROOT + path.sep)) { warnings.push(`Team ${label}: icon must be inside the repo or an https:// URL.`); return null }
+  if (!IMAGE_RE.test(abs)) { warnings.push(`Team ${label}: icon "${ref}" isn't an image (svg, png, jpg, gif, webp).`); return null }
+  if (!fs.existsSync(abs)) { warnings.push(`Team ${label}: icon file "${ref}" not found.`); return null }
   const served = `/team-icons/${n}-${path.basename(abs).replace(/[^\w.-]+/g, '_')}`
   iconFiles.set(served, abs)
   // the file's mtime busts browser caches when you swap the image under the same name
@@ -123,8 +191,9 @@ function resolveIcon(rawIcon, team, n, iconFiles, warnings) {
 // `npm run config:check`: print what the server would use.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
+    if (loadDotEnv()) console.log('Read .env')
     const c = loadConfig()
-    console.log(`Config: ${path.relative(REPO_ROOT, c.file)}`)
+    console.log(`Config: ${path.relative(REPO_ROOT, c.file)}${c.envUsed.length ? `, overridden by env: ${c.envUsed.join(', ')}` : ''}`)
     console.log(`  title     ${c.title}`)
     console.log(`  roomCode  ${c.roomCode}`)
     for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}`)

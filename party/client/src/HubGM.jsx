@@ -92,7 +92,7 @@ function Lobby({ state, act }) {
                 </span>
               ))}
             </div>
-            <p className="muted party-hint">Names, icons and the room code come from <code>party.config.yaml</code>. Edit it and restart the server.</p>
+            <p className="muted party-hint">Names, icons and the room code come from <code>party.config.yaml</code> or env vars (Railway's Variables). Change them and restart the server.</p>
           </div>
           <ConfirmButton className="btn ghost small" onConfirm={() => act('reset-night')} confirmLabel="Tap again: sign EVERYONE out">
             Reset the night (sign everyone out)

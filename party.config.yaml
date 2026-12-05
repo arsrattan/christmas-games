@@ -1,7 +1,8 @@
 # ─────────────────────────────────────────────────────────────────────────────
 #  Party settings. The server reads this file once when it starts:
 #  edit, save, restart (`npm start`, or redeploy on Railway).
-#  Env vars win over this file: ROOM_CODE, PORT, PARTY_CONFIG (another file).
+#  Env vars win over this file, setting by setting: PARTY_TITLE, ROOM_CODE, JEOPARDY_TITLE,
+#  TEAM_1_ICON, ... (full list in .env.example). Handy on Railway: set them under Variables.
 #  Check your edits without starting anything:  npm run config:check
 # ─────────────────────────────────────────────────────────────────────────────
 
