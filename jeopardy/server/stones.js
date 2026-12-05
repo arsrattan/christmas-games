@@ -3,12 +3,12 @@
 // Avengers: Civil War (the cup game) — see `power`.
 
 export const STONES = {
-  Space: { color: '#3b82f6', power: 'Teleport your remaining cups wherever you’d like.' },
-  Mind: { color: '#f5c542', power: 'Coerce one player from the opposing team to join your team.' },
-  Reality: { color: '#e0413a', power: 'Blindfold any player for five shots.' },
-  Power: { color: '#9b5cf6', power: 'Call any cups not touching other cups islands — they count for triple cups.' },
-  Time: { color: '#2fbf71', power: 'Put back 3 cups the opposing team has already made.' },
-  Soul: { color: '#f2913d', power: 'Sacrifice a player you love on the opposing team: they take two shots at any point.' },
+  Space: { color: '#3b82f6', power: 'Before any shot, re-rack up to two of your opponent’s remaining cups however you want.' },
+  Mind: { color: '#f5c542', power: 'Pull one opponent onto your side for three turns. Every turn they don’t make a cup, they take a shot.' },
+  Reality: { color: '#e0413a', power: 'The opposing shooter throws with one arm behind their back for their next three throws.' },
+  Power: { color: '#9b5cf6', power: 'The opposing team drinks double for one made cup.' },
+  Time: { color: '#2fbf71', power: 'Republican holder: put back two of your cups that were made. Democrat holder: whoever drank last on the other side drinks it again.' },
+  Soul: { color: '#f2913d', power: 'Name a player you love on the opposing team: they take two shots.' },
 }
 
 export const STONE_KEYS = Object.keys(STONES)

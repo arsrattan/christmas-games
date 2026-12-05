@@ -316,6 +316,100 @@ h3 {{ font-size:38px; color:var(--ink); }}
 </div>{DECOR}"""
 
 
+CW_STONES = [
+    ("Space", "#3b82f6", "Before any shot, re-rack up to two of your opponent's remaining cups however you want."),
+    ("Mind", "#f5c542", "Pull one opponent onto your side for three turns. Every turn they don't make a cup, they take a shot."),
+    ("Reality", "#e0413a", "The opposing shooter throws with one arm behind their back for their next three throws."),
+    ("Power", "#9b5cf6", "The opposing team drinks double for one made cup."),
+    ("Time", "#2fbf71", "Republican holder: put back two of your cups that were made. Democrat holder: whoever drank last on the other side drinks it again."),
+    ("Soul", "#f2913d", "Name a player you love on the opposing team. They take two shots."),
+]
+
+
+def gem_svg(color, size=64):
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 40 40"><polygon points="20,2 36,14 30,36 10,36 4,14" '
+            f'fill="{color}" stroke="#f1ebda" stroke-opacity=".5" stroke-width="1.2"/>'
+            f'<polygon points="20,2 26,14 20,36 14,14" fill="#fff" opacity=".25"/>'
+            f'<line x1="4" y1="14" x2="36" y2="14" stroke="#fff" stroke-opacity=".4"/></svg>')
+
+
+def civil_war_poster_html():
+    stones = "".join(
+        f"<div class='st'><div class='g'>{gem_svg(c, 52)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
+        for n, c, t in CW_STONES)
+    return f"""<style>{BASE_CSS}
+html, body {{ width:1600px; height:2000px; }}
+.p {{ position:absolute; inset:60px; border:6px solid var(--brass); outline:2px solid var(--holly); outline-offset:-22px;
+  padding:90px 80px 52px; z-index:2; display:flex; flex-direction:column; gap:20px; }}
+.kick {{ font-size:28px; color:var(--brass); display:flex; justify-content:space-between; }}
+h1 {{ font-size:118px; line-height:.86; }}
+h1 span {{ color:var(--holly); display:block; }}
+.story {{ font-size:26px; line-height:1.42; color:var(--ink); max-width:1340px; }}
+.story em {{ color:var(--brass); font-style:normal; font-weight:700; }}
+.sides {{ display:grid; grid-template-columns:1fr 1fr; gap:30px; }}
+.side {{ border:3px solid var(--edge); padding:20px 26px; background:rgba(0,0,0,.2); }}
+.side h3 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:46px; line-height:1; }}
+.side .tag {{ font-size:22px; color:var(--dim); margin-top:6px; }}
+.side ul {{ margin:10px 0 0; padding-left:26px; font-size:23px; line-height:1.36; }}
+.side li {{ margin-top:6px; }}
+.side .win {{ margin-top:12px; padding-top:10px; border-top:2px dashed var(--edge); font-size:23px; line-height:1.4; }}
+.side .win b {{ color:var(--brass); }}
+.dem h3 {{ color:#5aa9e6; }} .rep h3 {{ color:var(--holly); }}
+.dem {{ border-color:#2f5f86; }} .rep {{ border-color:#7d2b29; }}
+.h2 {{ font-size:26px; color:var(--brass); }}
+.rules {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px 36px; font-size:22px; line-height:1.36; }}
+.rules b {{ color:var(--ink); }} .rules span {{ color:var(--dim); }}
+.stones {{ display:grid; grid-template-columns:1fr 1fr; gap:14px 40px; }}
+.st {{ display:grid; grid-template-columns:52px 1fr; gap:16px; align-items:start; }}
+.st h4 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:30px; line-height:1; }}
+.st p {{ font-size:22px; line-height:1.34; margin-top:6px; }}
+.foot {{ margin-top:auto; font-size:22px; color:var(--dim); border-top:2px solid var(--edge); padding-top:18px; }}
+.lights {{ left:-50px; top:28px; }}
+.holly-a {{ right:20px; bottom:20px; transform:scale(1.4); transform-origin:bottom right; }}
+.holly-b, .flake {{ display:none; }}
+</style>
+<div class="p">
+ <div class="kick mono"><span>Spotlight game · Cup warfare</span><span>Merry Doomsday</span></div>
+ <h1 class="display">Avengers: <span>Civil War</span></h1>
+ <div class="story">Doom didn't need an army to break the heroes. He needed <em>one political take in the group chat</em>.
+ Within minutes the team had split down the middle, and nobody was apologizing. With the multiverse watching,
+ the heroes agreed to settle it the way great nations always have: <em>ten cups a side, one table, no accords</em>.
+ Your character card already picked your side. The Infinity Stones you won in Jeopardy are your secret weapons.</div>
+ <div class="sides">
+  <div class="side dem">
+   <h3>Team Democrat</h3>
+   <div class="tag mono">Equality for all</div>
+   <ul>
+    <li>Your 10 cups are scattered anywhere on your half of the table, every one with the same, smaller pour.</li>
+    <li>Affordable healthcare: when one of your cups is made, drink it, refill it and put it right back.</li>
+   </ul>
+   <div class="win"><b>You win</b> when the Republicans run out of ammunition: every one of their cups is made.</div>
+  </div>
+  <div class="side rep">
+   <h3>Team Republican</h3>
+   <div class="tag mono">Free market</div>
+   <ul>
+    <li>Your 10 cups stand in a 4-3-2-1 pyramid. The front row gets the biggest pour, the back row the smallest.</li>
+    <li>No bailouts: when one of your cups is made, drink it and it's gone for good.</li>
+   </ul>
+   <div class="win"><b>You win</b> when the Democrats give up and surrender by bending over.</div>
+  </div>
+ </div>
+ <div class="h2 mono">Rules of engagement</div>
+ <div class="rules">
+  <div><b>Two balls a turn.</b> <span>Teammates rotate, so everyone shoots.</span></div>
+  <div><b>One round.</b> <span>It runs long. Pace yourselves.</span></div>
+  <div><b>Floaters</b> <span>(Thor, Gambit) join whichever side is short.</span></div>
+  <div><b>No re-racks</b> <span>except by the Space Stone.</span></div>
+  <div><b>Stones:</b> <span>each one works once, any time, for its holder's original side.</span></div>
+  <div><b>Call it out loud</b> <span>before you use a stone, or it didn't happen.</span></div>
+ </div>
+ <div class="h2 mono">The Infinity Stones</div>
+ <div class="stones">{stones}</div>
+ <div class="foot">Drink what you can. Seltzer counts. Nobody drives home.</div>
+</div>{DECOR}"""
+
+
 def main():
     if os.path.exists(OUT):
         shutil.rmtree(OUT)
@@ -344,6 +438,9 @@ def main():
         pp.set_content(poster_html())
         pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
         pp.screenshot(path=os.path.join(HERE, "Doom_Contracts_Poster_16x20.jpg"), type="jpeg", quality=92)
+        pp.set_content(civil_war_poster_html())
+        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
+        pp.screenshot(path=os.path.join(HERE, "Civil_War_Poster_16x20.jpg"), type="jpeg", quality=92)
         b.close()
     print(len(jobs), "prints")
 

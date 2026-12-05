@@ -24,14 +24,14 @@ reskinned: Infinity Stones replace Daily Doubles.
    one person on that team. GM taps **Close vote and award** (or taps a name to break a tie). The winner
    holds the stone and their team gets the tile's points. Stones carry into Civil War:
 
-   | Stone | Civil War power |
+   | Stone | Civil War power (once, any time) |
    |---|---|
-   | Space (blue) | Teleport your remaining cups wherever you'd like |
-   | Mind (yellow) | Coerce one player from the opposing team to join your team |
-   | Reality (red) | Blindfold any player for five shots |
-   | Power (purple) | Cups not touching other cups are islands, worth triple |
-   | Time (green) | Put back 3 cups the opposing team already made |
-   | Soul (orange) | A player you love on the other team takes two shots, any time |
+   | Space (blue) | Re-rack up to two of your opponent's remaining cups, before any shot |
+   | Mind (yellow) | Pull one opponent onto your side for three turns; each turn they don't make a cup, they take a shot |
+   | Reality (red) | The opposing shooter throws one-armed (other arm behind their back) for three throws |
+   | Power (purple) | The opposing team drinks double for one made cup |
+   | Time (green) | Republican holder: put back two of your made cups. Democrat holder: whoever drank last on the other side drinks it again |
+   | Soul (orange) | A player you love on the other team takes two shots |
 
 5. When the board is cleared (or GM taps **End game now**), the TV shows the standings and every stone holder.
 

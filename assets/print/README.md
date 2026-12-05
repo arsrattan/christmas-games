@@ -8,8 +8,9 @@ Everything here is event-agnostic, so the same set works for every party.
 | `cvs_prints/12–13-character-*-EXTRA.jpg` | 4x6 | Invisible Woman and Gambit. Hand these out only after the core set is gone, so the factions stay even. Gambit is a Civil War floater. |
 | `cvs_prints/14–26-contract.jpg` | 4x6 | Assassin contracts: one Say It and one Do It option each. Seal in A6 envelopes, blank on the outside. |
 | `Doom_Contracts_Poster_16x20.jpg` | 16x20 poster | Assassin house rules |
+| `Civil_War_Poster_16x20.jpg` | 16x20 poster | Avengers: Civil War backstory, both sides' setup and win conditions, and the six Infinity Stone powers |
 
-At CVS: upload the 26 JPGs as 4x6 glossy (same-day pickup), turn off auto-crop/enhance; the poster as 16x20.
+At CVS: upload the 26 JPGs as 4x6 glossy (same-day pickup), turn off auto-crop/enhance; both posters as 16x20.
 
 ## Regenerating
 
