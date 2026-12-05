@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { useRoomState, useHello, useConnected, send } from './socket.js'
 import { TitleMark, Gauntlet, useToast, ackWith, ConfirmButton, teamStyle, findTeam, signed } from './components.jsx'
+import { heroLabel } from '../../../shared/heroes.js'
 
 const STAGE_LABEL = {
   board: 'Picking a clue',
@@ -307,7 +308,7 @@ function TeamBlock({ team, state, act }) {
 function PlayerRow({ player, teamId, isLeader, state, act }) {
   return (
     <div className={`gm-player${player.connected ? '' : ' offline'}`}>
-      <span>{player.name}{isLeader && ' 👑'}{!player.connected && ' (offline)'}</span>
+      <span>{player.name}{player.heroId && <span className="hero-tag">{heroLabel(player.heroId)}</span>}{isLeader && ' 👑'}{!player.connected && ' (offline)'}</span>
       <span className="spacer" />
       <select
         value={teamId}

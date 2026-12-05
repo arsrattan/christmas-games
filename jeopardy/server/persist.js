@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { REPO_ROOT } from './questions.js'
+import { cleanHeroId } from '../../shared/heroes.js'
 
 // Crash insurance: players, teams and team scores are snapshotted (debounced, atomic rename)
 // on every sync and restored on boot, so a restart mid-game keeps the scoreboard. The board /
@@ -25,7 +26,7 @@ function snapshotOf(room) {
       id: t.id, name: t.name, color: t.color, leaderId: t.leaderId, score: t.score, memberIds: [...t.memberIds], seeded: !!t.seeded,
     })),
     stones: { ...room.stones },
-    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, teamId: p.teamId || null })),
+    players: [...room.players.values()].map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, teamId: p.teamId || null })),
   }
 }
 
@@ -76,7 +77,8 @@ export function loadSnapshot(room) {
   }
   for (const p of snap.players) {
     if (!p || typeof p.id !== 'string' || typeof p.name !== 'string') continue
-    room.players.set(p.id, { id: p.id, name: p.name.slice(0, 20), teamId: null, connected: false, socketId: null })
+    const heroId = cleanHeroId(p.heroId) || null
+    room.players.set(p.id, { id: p.id, name: p.name.slice(0, 20), heroId: room.heroHolder(heroId, p.id) ? null : heroId, teamId: null, connected: false, socketId: null })
   }
   for (const t of snap.teams) {
     if (!t || typeof t.id !== 'string' || typeof t.name !== 'string') continue

@@ -1,5 +1,7 @@
 // Plays a full Merry Doomsday Jeopardy game against a live server: GM + 5 phones on the
 // default faction teams, every clue (normal + all six Infinity Stone votes) to the end.
+// Also checks the hero login: a character card auto-joins its faction team, heroes are unique,
+// GET /api/roster, and the Face-Off hand-off (FACEOFF_URL).
 // Usage: npm run jeopardy:smoke   (starts its own server on a spare port with a temp state file)
 import { spawn } from 'child_process'
 import { io } from 'socket.io-client'
@@ -14,7 +16,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const fail = msg => { console.error('FAIL:', msg); cleanup(1) }
 
 const server = spawn(process.execPath, ['jeopardy/server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '' },
+  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '', FACEOFF_URL: 'http://example.test/', FACEOFF_CODE: undefined },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 function cleanup(code) { server.kill(); try { fs.unlinkSync(STATE) } catch {} ; process.exit(code) }
@@ -35,12 +37,48 @@ function client(hello) {
 const gm = client({ role: 'gm' })
 const tv = client({ role: 'host' })
 const names = ['Anmol', 'Shanaya', 'Arav', 'Jess P.', 'Dom']
-const phones = names.map((name, i) => client({ role: 'player', code: 'DOOM', playerId: `p${i}`, name }))
+// Phone 0 logs in with a character card; the rest are "no card" phones from before the hero picker.
+const phones = names.map((name, i) => client({ role: 'player', code: 'DOOM', playerId: `p${i}`, name, ...(i === 0 ? { heroId: 'spider-man' } : {}) }))
 await Promise.all([gm.ready, tv.ready, ...phones.map(p => p.ready)]).catch(e => fail(e.message))
 await wait(200)
 
 const teams = gm.state.teams
 if (teams.map(t => t.name).join('|') !== 'Avengers|X-Men|Fantastic Four') fail(`default teams wrong: ${teams.map(t => t.name)}`)
+
+// ---- hero login ----
+const gmPlayer = id => gm.state.players.find(p => p.id === id)
+if (gmPlayer('p0')?.heroId !== 'spider-man') fail(`Anmol's hero is ${gmPlayer('p0')?.heroId}`)
+if (gmPlayer('p0').teamId !== teams[0].id || phones[0].state.you.teamId !== teams[0].id) fail('Spider-Man did not auto-join the Avengers')
+if (phones[0].state.you.heroId !== 'spider-man') fail('you.heroId missing')
+if (!teams[0].members.some(m => m.id === 'p0' && m.heroId === 'spider-man')) fail('team members[] missing heroId')
+if (phones.slice(1).some(p => p.state.you.teamId || p.state.you.heroId)) fail('a no-card phone got a team or hero')
+async function helloError(hello) {
+  const c = client(hello)
+  const err = await c.ready.then(() => null, e => e.message)
+  c.s.disconnect()
+  return err
+}
+let err = await helloError({ role: 'player', code: 'DOOM', playerId: 'thief', name: 'Thief', heroId: 'spider-man' })
+if (err !== 'Spider-Man is already taken by Anmol') fail(`taken hero: got ${err}`)
+err = await helloError({ role: 'player', code: 'DOOM', playerId: 'ghost', name: 'Ghost', heroId: 'batman' })
+if (err !== "That character isn't in tonight's deck") fail(`unknown hero: got ${err}`)
+// a re-hello without the key (old phone) keeps the hero
+await new Promise(res => phones[0].s.emit('hello', { role: 'player', code: 'DOOM', playerId: 'p0', name: 'Anmol' }, res))
+await wait(50)
+if (gmPlayer('p0')?.heroId !== 'spider-man' || gmPlayer('p0').teamId !== teams[0].id) fail('re-hello without heroId lost the hero/team')
+if (gm.state.players.some(p => p.id === 'thief' || p.id === 'ghost')) fail('rejected hello added a player')
+
+const rosterRes = await fetch(`${URL}/api/roster`).catch(e => fail(`roster: ${e.message}`))
+if (rosterRes.headers.get('access-control-allow-origin') !== '*') fail('roster is missing CORS header')
+const roster = await rosterRes.json()
+if (roster.code !== 'DOOM' || roster.players.length !== names.length) fail(`roster wrong: ${JSON.stringify(roster)}`)
+if (!roster.players.some(p => p.id === 'p0' && p.name === 'Anmol' && p.heroId === 'spider-man')) fail('roster does not list Anmol as Spider-Man')
+
+const next = tv.state.nextGame
+if (next?.url !== 'http://example.test' || next.code !== 'FACE' || next.title !== 'Multiverse Face-Off') fail(`nextGame wrong: ${JSON.stringify(next)}`)
+await wait(300) // debounced snapshot
+const snap = JSON.parse(fs.readFileSync(STATE, 'utf8'))
+if (snap.players.find(p => p.id === 'p0')?.heroId !== 'spider-man') fail('heroId not in the snapshot')
 const plan = [0, 0, 1, 1, 2]
 for (let i = 0; i < phones.length; i++) {
   const r = await phones[i].act('join-team', { teamId: teams[plan[i]].id })

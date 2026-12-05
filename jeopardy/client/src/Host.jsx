@@ -3,6 +3,7 @@ import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
 import { Leaves, TitleMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
 import { FestivePhoto } from './photos.jsx'
+import { heroLabel } from '../../../shared/heroes.js'
 
 /** TV view — public info only. */
 export default function Host() {
@@ -104,7 +105,7 @@ function Lobby({ state }) {
                 <ul>
                   {t.members.map(m => (
                     <li key={m.id} className={m.connected ? '' : 'offline'}>
-                      {m.name} {m.id === t.leaderId && <span className="crown" title="Team leader">👑</span>}
+                      {m.name}{m.heroId && <span className="hero-tag">{heroLabel(m.heroId)}</span>} {m.id === t.leaderId && <span className="crown" title="Team leader">👑</span>}
                     </li>
                   ))}
                 </ul>

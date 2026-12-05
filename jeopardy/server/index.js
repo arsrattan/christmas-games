@@ -6,6 +6,7 @@ import fs from 'fs'
 import { fileURLToPath } from 'url'
 import { Room, TITLE, describeQuestions } from './room.js'
 import { loadSnapshot, flush, snapshotFile } from './persist.js'
+import { cleanHeroId, heroLabel } from '../../shared/heroes.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.PORT) || 3002
@@ -28,6 +29,12 @@ const dist = path.join(__dirname, '..', 'client', 'dist')
 const indexHtml = path.join(dist, 'index.html')
 app.use(express.static(dist))
 app.get('/healthz', (_req, res) => res.json({ ok: true }))
+
+// Who's logged in tonight (name + character card), for the phone hero picker and for Face-Off.
+app.get('/api/roster', (_req, res) => {
+  res.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' })
+  res.json({ code: room.code, players: room.roster() })
+})
 
 // ---- Festive photos: everything in client/public/photos (copied into dist on build). ----
 // Pictures dropped into public/photos after a build are served too, no rebuild needed.
@@ -60,7 +67,16 @@ io.on('connection', socket => {
         if (!playerId || !String(name || '').trim()) return ack?.({ error: 'Name required' })
         const clean = String(name).trim().replace(/\s+/g, ' ').slice(0, 20)
         if (room.nameTaken(clean, playerId)) return ack?.({ error: 'That name is already taken — pick another!' })
-        room.addPlayer(socket, { playerId: String(playerId), name: clean })
+        // Only touch the stored hero when the phone sent the key (old phones re-hello without it).
+        const hero = {}
+        if (Object.hasOwn(msg, 'heroId')) {
+          const heroId = cleanHeroId(msg.heroId)
+          if (heroId === undefined) return ack?.({ error: "That character isn't in tonight's deck" })
+          const holder = room.heroHolder(heroId, String(playerId))
+          if (holder) return ack?.({ error: `${heroLabel(heroId)} is already taken by ${holder.name}` })
+          hero.heroId = heroId
+        }
+        room.addPlayer(socket, { playerId: String(playerId), name: clean, ...hero })
       } else return ack?.({ error: 'Unknown role' })
       ack?.({ ok: true, code: room.code })
       room.sync()
