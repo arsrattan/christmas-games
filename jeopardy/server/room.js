@@ -329,6 +329,7 @@ export class Room {
       case 'select': return inGame ? g.select(payload.cat, payload.idx) : 'No game running'
       case 'set-wager': return inGame ? g.setWager(payload.amount) : 'No game running'
       case 'open-buzzers': return inGame ? g.openBuzzers() : 'No game running'
+      case 'pass': return inGame ? g.pass() : 'No game running'
       case 'judge': return inGame ? g.judge(!!payload.correct) : 'No game running'
       case 'nobody': return inGame ? g.nobody() : 'No game running'
       case 'back-to-board': {

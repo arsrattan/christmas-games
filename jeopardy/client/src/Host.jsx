@@ -4,6 +4,8 @@ import { sfx, useSoundToggle } from './sound.js'
 import { Leaves, TitleMark, TeamMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
 import { FestivePhoto } from './photos.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
+import { HowToPlay, MechanicPopup } from '../../../shared/Explain.jsx'
+import { useFitBox } from '../../../shared/fit.js'
 
 /** TV view — public info only. */
 export default function Host() {
@@ -12,6 +14,8 @@ export default function Host() {
   const [soundOn, toggleSound] = useSoundToggle()
   useHello(() => ({ role: 'host' }), [])
   useStageSounds(state)
+  const mainRef = useRef(null)
+  useFitBox(mainRef)
 
   if (!state) {
     return (
@@ -34,7 +38,7 @@ export default function Host() {
           {soundOn ? '🔊' : '🔇'}
         </button>
       </header>
-      <main className="host-main layer">
+      <main className="host-main layer fit-box" ref={mainRef}>
         {phase === 'lobby' && <Lobby state={state} />}
         {phase === 'game' && state.game && <Game state={state} />}
         {phase === 'end' && <End state={state} />}
@@ -43,7 +47,19 @@ export default function Host() {
         {phase !== 'end' && <ScoreStrip teams={state.teams} game={state.game} />}
         {phase === 'game' && <Gauntlet stones={state.stones} compact />}
       </footer>
+      {phase === 'game' && <Intro game={state.game} />}
     </div>
+  )
+}
+
+/** The pop-up card the first time a mechanic (first shot, stones, ...) comes up. */
+function Intro({ game }) {
+  const a = game?.active
+  const stone = game?.intro?.id === 'stone' && a?.stoneColor
+  return (
+    <MechanicPopup game="jeopardy" mode="tv" intro={game?.intro}
+      accent={stone ? a.stoneColor : undefined}
+      icon={stone ? <Gem color={a.stoneColor} size={56} /> : null} />
   )
 }
 
@@ -67,7 +83,7 @@ function useStageSounds(state) {
       case 'wager': return sfx.dailyDouble()
       case 'stone': return sfx.dailyDouble()
       case 'clue': return sfx.select()
-      case 'buzz': return was.stage === 'answering' ? sfx.wrong() : sfx.open()
+      case 'buzz': return was.stage === 'answering' || (g.lastResult?.firstShot && !g.lastResult.passed) ? sfx.wrong() : sfx.open()
       case 'answering': return sfx.buzz()
       case 'reveal': {
         const r = g.lastResult
@@ -116,6 +132,7 @@ function Lobby({ state }) {
         {loose.length > 0 && (
           <p className="unassigned">Still choosing a team: {loose.map(p => p.name).join(', ')}</p>
         )}
+        <HowToPlay game="jeopardy" className="lobby-how" />
         <FestivePhoto every={7000} className="lobby-photo" />
       </div>
     </div>
@@ -233,8 +250,11 @@ function Clue({ state, picker }) {
         <b>{a.category}</b> {a.dailyDouble ? `Daily Double, wager ${g.wager ?? "?"}` : `for ${a.value}`}
       </p>
       <p className="clue-text">{a.question}</p>
-      {g.stage === 'clue' && <div className="banner">Listen up — buzzers open soon</div>}
-      {g.stage === 'buzz' && <div className="banner live">Buzz in now!</div>}
+      {g.stage === 'clue' && (g.firstShot && picker
+        ? <div className="banner answering" style={teamStyle(picker.color)}>{picker.name}: first shot. Answer or pass</div>
+        : <div className="banner">Listen up — buzzers open soon</div>)}
+      {g.stage === 'buzz' && g.lastResult?.firstShot && <FirstShotMiss state={state} />}
+      {g.stage === 'buzz' && <div className="banner live">{g.lastResult?.firstShot ? 'Other teams: buzz in now!' : 'Buzz in now!'}</div>}
       {g.stage === 'answering' && g.buzzed && (
         <div className="banner answering" style={teamStyle(buzzedTeam?.color)}>
           {g.buzzed.name} for {buzzedTeam?.name || 'their team'}
@@ -251,6 +271,12 @@ function Clue({ state, picker }) {
       )}
     </div>
   )
+}
+
+function FirstShotMiss({ state }) {
+  const r = state.game.lastResult
+  const team = findTeam(state, r.teamId)
+  return <p className={`result ${r.passed ? 'muted' : 'bad'}`}>{team?.name} {r.passed ? 'passed' : `missed ${signed(r.delta)}`}</p>
 }
 
 function Reveal({ state }) {

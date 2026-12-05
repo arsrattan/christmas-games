@@ -1,3 +1,4 @@
+import { TeamImg } from '../../../shared/TeamImg.jsx'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 
 /** Inline style that hands a team color to CSS as --team. */
@@ -17,7 +18,7 @@ export function TitleMark({ title, stacked = true, as: Tag = 'h1', className = '
 
 /** A team's icon if it has one, else `fallback` (today's dot / swatch, or nothing). */
 export function TeamMark({ team, fallback = null }) {
-  if (team?.icon) return <img className="team-icon" src={team.icon} alt="" />
+  if (team?.icon) return <TeamImg team={team} />
   return fallback
 }
 

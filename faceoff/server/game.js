@@ -77,6 +77,10 @@ export class FaceoffGame {
     g.lastResult = null
     g.lastFlip = null
     g.stats = { flips: 0, wildsFlipped: 0, faceoffs: 0, cascades: 0, maxChain: 0 }
+    // pop-up explainers: the first face-off, cascade and wild of the game each get a card
+    g.runId = Date.now().toString(36)
+    g.seen = []
+    g.intro = null
     return g
   }
 
@@ -142,11 +146,20 @@ export class FaceoffGame {
       this.stats.faceoffs++
       if (chain > 1) this.stats.cascades++
       this.stats.maxChain = Math.max(this.stats.maxChain, chain)
+      this.introduce(chain > 1 ? 'cascade' : 'faceoff')
     } else {
       this.faceoff = null
       if (!this.deck.length) this.over = true
     }
     this.check()
+  }
+
+  /** Flag a mechanic for its pop-up card, once per game. */
+  introduce(id) {
+    this.seen ||= []
+    if (this.seen.includes(id)) return
+    this.seen.push(id)
+    this.intro = { id, key: `${this.runId || 'g'}:${id}` }
   }
 
   snapshot() {
@@ -182,6 +195,7 @@ export class FaceoffGame {
     this.history = [] // undo only covers face-off results since the last flip
     this.stats.flips++
     this.lastResult = null
+    this.intro = null
     if (card.wild) {
       if (this.wild != null) this.wildsSpent.push(this.wild)
       this.wild = card.id
@@ -195,6 +209,8 @@ export class FaceoffGame {
     }
     this.anchor = si
     this.advance(1)
+    // a first face-off outranks the wild's card; the wild gets its turn on a later flip
+    if (card.wild && !this.intro) this.introduce('wild')
     return null
   }
 
@@ -330,6 +346,7 @@ export class FaceoffGame {
       over: this.over,
       canUndo: this.history.length > 0,
       stats: { ...this.stats },
+      intro: this.intro ? { ...this.intro } : null,
     }
   }
 

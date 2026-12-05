@@ -4,6 +4,7 @@ import { GameView, PartyTitle, TeamIcon, Tonight, teamOf, useLaunchSplash, Splas
 import { HeroPicker, HeroBadge } from '../../../shared/HeroPicker.jsx'
 import { Leaves, useToast, ConfirmButton } from '../../../jeopardy/client/src/components.jsx'
 import { useWakeLock } from '../../../jeopardy/client/src/wakeLock.js'
+import { HowToPlay } from '../../../shared/Explain.jsx'
 
 /** Phones: register once (name + character card), wait in the party lobby, play whatever's launched. */
 export default function HubPhone() {
@@ -128,6 +129,7 @@ function Register({ state, identity, editing, onCancel, onDone, toast, show, con
 function Waiting({ state, onEdit, onLeave, toast, connected }) {
   const you = state.you
   const team = teamOf(state, you.heroId)
+  const next = state.games.find(g => g.status === 'not-started')
   return (
     <div className="phone">
       <Leaves count={6} />
@@ -144,6 +146,7 @@ function Waiting({ state, onEdit, onLeave, toast, connected }) {
           <p className="party-next-line">You're in. Watch the TV: the GM will start the {state.games.some(g => g.status !== 'not-started') ? 'next' : 'first'} game.</p>
           <Tonight state={state} compact />
         </div>
+        {next && <HowToPlay game={next.id} title={`How to play: ${next.title}`} />}
         <div className="row party-edit">
           <button className="btn ghost small" onClick={onEdit}>Change name or card</button>
           <span className="spacer" />

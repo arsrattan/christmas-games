@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, use
 import jeopardyCss from '../../../jeopardy/client/src/theme.css?inline'
 import faceoffCss from '../../../faceoff/client/src/theme.css?inline'
 import { heroById } from '../../../shared/heroes.js'
+import { TeamImg } from '../../../shared/TeamImg.jsx'
 
 // Each game's views load only when that game is launched (so its socket connects only then).
 const VIEWS = {
@@ -62,7 +63,7 @@ export function PartyTitle({ title, stacked = true, as: Tag = 'h1', className = 
 export function TeamIcon({ team, size }) {
   if (!team) return null
   const style = size ? { width: size, height: size } : undefined
-  if (team.icon) return <img className="team-icon" src={team.icon} alt="" style={style} />
+  if (team.icon) return <TeamImg team={team} style={style} />
   return <span className="swatch" style={{ background: team.color, ...style }} />
 }
 

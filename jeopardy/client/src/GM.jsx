@@ -5,7 +5,7 @@ import { heroLabel } from '../../../shared/heroes.js'
 
 const STAGE_LABEL = {
   board: 'Picking a clue',
-  clue: 'Reading the clue',
+  clue: 'First shot',
   buzz: 'Buzzers open',
   answering: 'Someone is answering',
   wager: 'Daily Double wager',
@@ -131,7 +131,22 @@ function GamePanel({ state, act }) {
 
         {g.stage === 'board' && <p>Waiting for <b style={{ color: picker?.color }}>{picker?.name || 'a team'}</b> to pick, or pick for them below.</p>}
 
-        {g.stage === 'clue' && (
+        {g.stage === 'clue' && g.firstShot && (
+          <>
+            <p style={{ fontSize: '1.2rem' }}>Read it out. <b style={{ color: picker?.color }}>{picker?.name}</b> answers first.</p>
+            <div className="row">
+              <button className="btn sage" onClick={() => act('judge', { correct: true })}>Correct {signed(a.value)}</button>
+              <button className="btn cran" onClick={() => act('judge', { correct: false })}>Wrong {signed(-half)}</button>
+              <button className="btn gold" onClick={() => act('pass')}>They pass</button>
+            </div>
+            <p className="muted" style={{ fontSize: '.9rem' }}>Wrong or pass opens the buzzers to the other teams.</p>
+            <div className="row">
+              <button className="btn ghost small" onClick={() => act('open-buzzers')}>Skip first shot: open buzzers to all</button>
+              <button className="btn ghost small" onClick={() => act('nobody')}>Nobody / skip clue</button>
+            </div>
+          </>
+        )}
+        {g.stage === 'clue' && !g.firstShot && (
           <div className="row">
             <button className="btn gold" onClick={() => act('open-buzzers')}>Open buzzers</button>
             <button className="btn ghost" onClick={() => act('nobody')}>Nobody / skip</button>
@@ -140,7 +155,8 @@ function GamePanel({ state, act }) {
 
         {g.stage === 'buzz' && (
           <>
-            <p>Buzzers are open.{g.lockedTeamIds.length > 0 && <> Locked out: {g.lockedTeamIds.map(id => findTeam(state, id)?.name).filter(Boolean).join(', ')}.</>}</p>
+            {g.lastResult?.firstShot && <ResultLine state={state} />}
+            <p>Buzzers are open{g.lastResult?.firstShot ? ' for the other teams' : ''}.{g.lockedTeamIds.length > 0 && <> Locked out: {g.lockedTeamIds.map(id => findTeam(state, id)?.name).filter(Boolean).join(', ')}.</>}</p>
             <div className="row"><button className="btn ghost" onClick={() => act('nobody')}>Nobody got it</button></div>
           </>
         )}
@@ -252,6 +268,7 @@ function ResultLine({ state }) {
   const r = state.game.lastResult
   if (!r || r.nobody) return <p className="muted">Nobody scored.</p>
   const t = findTeam(state, r.teamId)
+  if (r.passed) return <p className="muted" style={{ fontSize: '1.1rem' }}>{t?.name} passed.</p>
   return (
     <p className={r.correct ? 'result good' : 'result bad'} style={{ fontSize: '1.1rem' }}>
       {r.playerName ? `${r.playerName}, ` : ''}{t?.name}: {signed(r.delta)}

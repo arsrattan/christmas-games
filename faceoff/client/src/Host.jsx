@@ -4,6 +4,9 @@ import { sfx, useSoundToggle } from './sound.js'
 import { Leaves, TitleMark, factionOf, TeamIcon } from './components.jsx'
 import { Gem, WildPair, GEMS } from './Gem.jsx'
 import { heroById } from '../../../shared/heroes.js'
+import { HowToPlay } from '../../../shared/Explain.jsx'
+import { Intro } from './Intro.jsx'
+import { useFitBox } from '../../../shared/fit.js'
 
 /** "Spider-Man" in faction color, with the faction icon if there is one. */
 function HeroTag({ teams, heroId, className = 'fo-hero-tag', lead = '', as: Tag = 'span' }) {
@@ -20,6 +23,8 @@ export default function Host() {
   const [soundOn, toggleSound] = useSoundToggle()
   useHello(() => ({ role: 'host' }), [])
   useGameSounds(state)
+  const mainRef = useRef(null)
+  useFitBox(mainRef)
 
   if (!state) {
     return (
@@ -43,13 +48,14 @@ export default function Host() {
           {soundOn ? '🔊' : '🔇'}
         </button>
       </header>
-      <main className="host-main layer">
+      <main className="host-main layer fit-box" ref={mainRef}>
         {phase === 'lobby' && <Lobby state={state} />}
         {phase === 'game' && g && <Table state={state} />}
         {phase === 'end' && <End state={state} />}
       </main>
       {phase === 'game' && g?.faceoff && <FaceoffSplash key={g.faceoff.id} f={g.faceoff} wild={g.wild} teams={state.teams} />}
       {phase === 'game' && g?.paused && <div className="fo-paused layer">Paused</div>}
+      {phase === 'game' && g && <Intro g={g} />}
     </div>
   )
 }
@@ -94,7 +100,7 @@ function Lobby({ state }) {
         </div>
       </div>
       <div className="stack fo-lobby-right">
-        <HowToPlay />
+        <HowToPlay game="faceoff" className="fo-how" />
         {state.players.length === 0 ? (
           <p className="empty-note">Nobody's here yet. Join on your phone.</p>
         ) : (
@@ -114,19 +120,6 @@ function Lobby({ state }) {
   )
 }
 
-function HowToPlay() {
-  return (
-    <div className="panel fo-how">
-      <h3>How to play</h3>
-      <ol>
-        <li>On your turn, tap <b>Flip</b>. Your new card shows on the TV.</li>
-        <li>Same gem as someone else? <b>Face-off!</b> Shout an example of <b>their</b> category before they name one of yours.</li>
-        <li>Winner takes the loser's card. The loser's next card can start another face-off.</li>
-        <li>A <b>wild</b> makes two different gems match. Most cards when the deck runs out wins.</li>
-      </ol>
-    </div>
-  )
-}
 
 /** Up to 15 seats, sized so the whole table fits a 16:9 TV with no scrolling. */
 function gridFor(n) {

@@ -5,6 +5,8 @@ import { Leaves, TitleMark, useToast, ackWith, ConfirmButton, factionOf, TeamIco
 import { Gem, WildPair, GEMS } from './Gem.jsx'
 import { HeroPicker } from '../../../shared/HeroPicker.jsx'
 import { heroById } from '../../../shared/heroes.js'
+import { HowToPlay } from '../../../shared/Explain.jsx'
+import { Intro } from './Intro.jsx'
 
 /** A plain /?code=FACE&name=Dom link just fills the join form. */
 function prefillFromUrl() {
@@ -120,6 +122,7 @@ export default function Player() {
         )}
         {body}
       </div>
+      {inRoom && state.phase === 'game' && state.game && <Intro g={state.game} mode="phone" />}
       {toast}
     </>
   )
@@ -188,14 +191,7 @@ function Waiting({ state, you }) {
         <h2 style={{ fontSize: '1.8rem' }}>You're in!</h2>
         <p>You're <b>#{pos}</b> in the turn order. Keep this screen open.</p>
       </div>
-      <div className="panel fo-rules-phone">
-        <h3>How it works</h3>
-        <ol>
-          <li>On your turn, tap <b>Flip</b>.</li>
-          <li>If your gem matches someone's, it's a <b>face-off</b>: shout an example of <b>their</b> category first.</li>
-          <li>Lose? Tap <b>They got me</b>. Winner steals your card.</li>
-        </ol>
-      </div>
+      <HowToPlay game="faceoff" />
       <p className="status" style={{ textAlign: 'center', margin: '0 auto' }}>Waiting for the game to start…</p>
     </div>
   )
