@@ -5,7 +5,7 @@ import { Leaves, TitleMark, useToast, ackWith, ConfirmButton, factionOf, TeamIco
 import { Gem, WildPair, GEMS } from './Gem.jsx'
 import { HeroPicker } from '../../../shared/HeroPicker.jsx'
 import { heroById } from '../../../shared/heroes.js'
-import { HowToPlay } from '../../../shared/Explain.jsx'
+import { HowToPlay, useIntroLeft } from '../../../shared/Explain.jsx'
 import { Intro } from './Intro.jsx'
 
 /** A plain /?code=FACE&name=Dom link just fills the join form. */
@@ -205,6 +205,8 @@ function InGame({ state, act, you }) {
   const theirSide = mySide && (mySide === f.a ? f.b : f.a)
   const myTurn = g.turnPlayerId === you.id
   const turnName = g.seats.find(s => s.id === g.turnPlayerId)?.name
+  const wait = useIntroLeft(g.intro) // a pop-up card is up: flips and "they got me" wait for it
+  const waitSecs = Math.ceil(wait / 1000)
 
   if (!me) return <p className="status">You'll get a seat in a moment…</p>
 
@@ -224,9 +226,9 @@ function InGame({ state, act, you }) {
           className="btn cran block fo-gotme"
           confirmLabel="Tap again: they got me"
           onConfirm={() => act('concede', { faceoffId: f.id })}
-          disabled={g.paused}
+          disabled={g.paused || !!wait}
         >
-          They got me
+          {wait ? `Get ready… ${waitSecs}s` : 'They got me'}
         </ConfirmButton>
       </div>
     )
@@ -234,11 +236,12 @@ function InGame({ state, act, you }) {
 
   let status
   if (g.paused) status = 'Paused. Hang tight.'
+  else if (wait && myTurn && !f) status = <>Read the card… you flip in {waitSecs}s</>
   else if (f) status = <>Face-off: <b>{f.a.name}</b> vs <b>{f.b.name}</b>. Watch the TV!</>
   else if (myTurn) status = <b className="fo-yourturn">Your turn!</b>
   else status = <>Waiting for <b>{turnName}</b> to flip</>
 
-  const canFlip = myTurn && !f && !g.paused && g.deckCount > 0
+  const canFlip = myTurn && !f && !g.paused && g.deckCount > 0 && !wait
   return (
     <div className="fo-phone-main">
       <div className="fo-mycard" style={me.showing ? { '--gem-c': GEMS[me.showing.symbol].color } : undefined}>

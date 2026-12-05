@@ -468,6 +468,10 @@ export class Room {
         },
       })
     }
+    // re-sync when a pop-up card closes, so buttons that waited for it come alive
+    clearTimeout(this.holdTimer)
+    const hold = this.phase === 'game' ? this.game?.holdMs?.() || 0 : 0
+    if (hold > 0) { this.holdTimer = setTimeout(() => this.sync(), hold + 25); this.holdTimer.unref?.() }
   }
 }
 

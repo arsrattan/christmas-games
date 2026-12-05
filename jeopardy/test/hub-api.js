@@ -1,6 +1,7 @@
 // The Room API the party hub calls, without a server: opts (teams with icons, title, questions,
 // stateFile), seedPlayer, removePlayer and summary(). Uses a fake namespace { sockets: new Map() }.
 // Usage: node jeopardy/test/hub-api.js
+process.env.INTRO_MS = '0' // no pop-up card hold: this drives the engine straight through
 import os from 'os'
 import path from 'path'
 import fs from 'fs'

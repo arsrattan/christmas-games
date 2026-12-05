@@ -18,6 +18,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 // the shell's own party settings (or a local .env) mustn't change what this checks
 const BASE_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) => !(k in ENV) && !/^TEAM_\d+_/.test(k) && k !== 'PARTY_CONFIG'))
 BASE_ENV.PARTY_DOTENV = '0'
+BASE_ENV.INTRO_MS = '0'
 let server = null
 const clients = []
 function cleanup(code) {

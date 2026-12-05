@@ -1,5 +1,6 @@
 import { SYMBOLS } from './symbols.js'
 import { makeRng, shuffle } from './rng.js'
+import { makeIntro, holdLeft, publicIntro, waitText } from '../../shared/hold.js'
 
 // Multiverse Face-Off engine. Pure state, no sockets: the room calls these methods and
 // broadcasts publicState(). Everything here is plain JSON so persist.js can snapshot it.
@@ -159,8 +160,11 @@ export class FaceoffGame {
     this.seen ||= []
     if (this.seen.includes(id)) return
     this.seen.push(id)
-    this.intro = { id, key: `${this.runId || 'g'}:${id}` }
+    this.intro = makeIntro(id, this.runId)
   }
+
+  /** ms left on the pop-up card; flips and concessions wait for it. */
+  holdMs() { return holdLeft(this.intro) }
 
   snapshot() {
     const { deck, seats, turn, anchor, wild, wildsSpent, discard, faceoff, skipped, over, lastResult } = this
@@ -190,6 +194,7 @@ export class FaceoffGame {
     if (this.faceoff) return 'Finish the face-off first!'
     if (!this.deck.length) return 'The deck is empty'
     if (this.turnPlayerId !== playerId) return "It's not your turn"
+    if (this.holdMs()) return waitText(this.holdMs())
     const si = this.seatIndex(playerId)
     const card = this.cards[this.deck.pop()]
     this.history = [] // undo only covers face-off results since the last flip
@@ -238,6 +243,7 @@ export class FaceoffGame {
     if (faceoffId != null && Number(faceoffId) !== f.id) return 'That face-off is already decided'
     if (this.paused) return 'Paused: hang on a sec'
     if (playerId !== f.a && playerId !== f.b) return "You're not in this face-off"
+    if (this.holdMs()) return waitText(this.holdMs())
     return this.resolve(playerId === f.a ? f.b : f.a, f.id)
   }
 
@@ -346,7 +352,7 @@ export class FaceoffGame {
       over: this.over,
       canUndo: this.history.length > 0,
       stats: { ...this.stats },
-      intro: this.intro ? { ...this.intro } : null,
+      intro: publicIntro(this.intro),
     }
   }
 

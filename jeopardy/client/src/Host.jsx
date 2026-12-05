@@ -4,7 +4,7 @@ import { sfx, useSoundToggle } from './sound.js'
 import { Leaves, TitleMark, TeamMark, ScoreStrip, Gauntlet, Gem, teamStyle, findTeam, signed } from './components.jsx'
 import { FestivePhoto } from './photos.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
-import { HowToPlay, MechanicPopup } from '../../../shared/Explain.jsx'
+import { HowToPlay, MechanicPopup, useIntroLeft } from '../../../shared/Explain.jsx'
 import { useFitBox } from '../../../shared/fit.js'
 
 /** TV view — public info only. */
@@ -254,7 +254,7 @@ function Clue({ state, picker }) {
         ? <div className="banner answering" style={teamStyle(picker.color)}>{picker.name}: first shot. Answer or pass</div>
         : <div className="banner">Listen up — buzzers open soon</div>)}
       {g.stage === 'buzz' && g.lastResult?.firstShot && <FirstShotMiss state={state} />}
-      {g.stage === 'buzz' && <div className="banner live">{g.lastResult?.firstShot ? 'Other teams: buzz in now!' : 'Buzz in now!'}</div>}
+      {g.stage === 'buzz' && <BuzzBanner g={g} />}
       {g.stage === 'answering' && g.buzzed && (
         <div className="banner answering" style={teamStyle(buzzedTeam?.color)}>
           {g.buzzed.name} for {buzzedTeam?.name || 'their team'}
@@ -328,4 +328,11 @@ function End({ state }) {
       ) : <TitleMark title={state.title} />}
     </div>
   )
+}
+
+/** "Buzz in now!", or a countdown while a pop-up card is up. */
+function BuzzBanner({ g }) {
+  const wait = useIntroLeft(g.intro)
+  if (wait) return <div className="banner">Buzzers open in {Math.ceil(wait / 1000)}s</div>
+  return <div className="banner live">{g.lastResult?.firstShot ? 'Other teams: buzz in now!' : 'Buzz in now!'}</div>
 }

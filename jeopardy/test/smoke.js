@@ -17,7 +17,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms))
 const fail = msg => { console.error('FAIL:', msg); cleanup(1) }
 
 const server = spawn(process.execPath, ['jeopardy/server/index.js'], {
-  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '' },
+  env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'DOOM', STATE_FILE: STATE, SHEET_CSV_URL: '', INTRO_MS: '400' },
   stdio: ['ignore', 'pipe', 'inherit'],
 })
 function cleanup(code) { server.kill(); try { fs.unlinkSync(STATE) } catch {} ; process.exit(code) }
@@ -26,12 +26,23 @@ await new Promise((res, rej) => {
   setTimeout(() => rej(new Error('server did not start')), 8000)
 }).catch(e => fail(e.message))
 
+const intros = new Set() // pop-up cards seen by any client
+let heldBuzzes = 0 // buzzes refused because a card was up
 function client(hello) {
   const s = io(`${URL}/jeopardy`, { transports: ['websocket'] })
   const c = { s, state: null }
-  s.on('state', st => { c.state = st })
+  s.on('state', st => { c.state = st; if (st.game?.intro) intros.add(st.game.intro.id) })
   c.ready = new Promise((res, rej) => s.on('connect', () => s.emit('hello', hello, a => (a?.error ? rej(new Error(a.error)) : res()))))
-  c.act = (type, payload) => new Promise(res => s.emit('action', { type, payload }, res))
+  c.send = (type, payload) => new Promise(res => s.emit('action', { type, payload }, res))
+  // a buzz while a pop-up card is up is refused ("Read the card first"); wait it out and retry
+  c.act = async (type, payload) => {
+    for (let i = 0; ; i++) {
+      const r = await c.send(type, payload)
+      if (!/^Read the card/.test(r?.error || '') || i > 20) return r
+      heldBuzzes++
+      await wait(100)
+    }
+  }
   return c
 }
 
@@ -94,7 +105,6 @@ await wait(100)
 
 let played = 0, stones = 0
 const firstShot = { right: 0, wrong: 0, pass: 0, skip: 0 }
-const intros = new Set()
 for (let ci = 0; ci < 6; ci++) {
   for (let i = 0; i < 5; i++) {
     r = await gm.act('select', { cat: ci, idx: i }); if (r?.error) fail(`select ${ci}/${i}: ${r.error}`)
@@ -149,7 +159,6 @@ for (let ci = 0; ci < 6; ci++) {
         firstShot.skip++
       }
     }
-    if (tv.state.game.intro) intros.add(tv.state.game.intro.id)
     played++
     await gm.act('back-to-board'); await wait(30)
   }
@@ -159,8 +168,9 @@ if (gm.state.phase !== 'end') fail(`phase is ${gm.state.phase}, expected end`)
 const held = gm.state.stones.filter(s => s.holder).length
 if (stones !== 6 || held !== 6) fail(`expected 6 stone votes / 6 holders, got ${stones} / ${held}`)
 for (const id of ['first-shot', 'steal', 'stone']) if (!intros.has(id)) fail(`no pop-up card for ${id} (saw ${[...intros]})`)
+if (!heldBuzzes) fail('no buzz was held back by a pop-up card')
 if (Object.values(firstShot).some(n => !n)) fail(`first shot paths not all played: ${JSON.stringify(firstShot)}`)
-console.log(`PASS: ${played} clues played, ${stones} stones awarded, first shots ${JSON.stringify(firstShot)}, cards: ${[...intros].join(', ')}`)
+console.log(`PASS: ${played} clues played, ${stones} stones awarded, first shots ${JSON.stringify(firstShot)}, cards: ${[...intros].join(', ')}, ${heldBuzzes} buzzes held for a card`)
 for (const s of gm.state.stones) console.log(`  ${s.stone.padEnd(8)} ${s.holder.name}`)
 console.log('  scores:', gm.state.teams.map(t => `${t.name} ${t.score}`).join(', '))
 cleanup(0)

@@ -27,7 +27,7 @@ process.on('unhandledRejection', e => fail(e?.message || String(e)))
 
 async function startServer() {
   server = spawn(process.execPath, ['faceoff/server/index.js'], {
-    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '' },
+    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '', INTRO_MS: '300' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((res, rej) => {
@@ -52,13 +52,21 @@ await startServer()
 // ---- clients: every state payload is recorded for the leak check ----
 const payloads = [] // JSON strings, in arrival order
 const clients = []
+const held = {} // actions refused while a pop-up card was up, by type
 function client(hello) {
   const s = io(NS, { transports: ['websocket'], reconnectionDelay: 100, reconnectionDelayMax: 300 })
   const c = { s, state: null, hello }
   s.on('state', st => { c.state = st; payloads.push(JSON.stringify(st)) })
   c.ready = new Promise((res, rej) => s.on('connect', () => s.emit('hello', hello, a => (a?.error ? rej(new Error(a.error)) : res()))))
   c.act = async (type, payload) => {
-    const r = await new Promise(res => s.emit('action', { type, payload }, res))
+    let r
+    // flips and concessions wait while a pop-up card is up ("Read the card first"): wait, retry
+    for (let i = 0; ; i++) {
+      r = await new Promise(res => s.emit('action', { type, payload }, res))
+      if (!/^Read the card/.test(r?.error || '') || i > 20) break
+      held[type] = (held[type] || 0) + 1
+      await new Promise(res => setTimeout(res, 80))
+    }
     if (r?.rev) await until(() => clients.every(x => (x.state?.rev || 0) >= r.rev), `state rev ${r.rev} after ${type}`)
     return r
   }
@@ -280,7 +288,8 @@ if (fg.canUndo) {
 const introKeys = new Map()
 for (const p of payloads) { const i = JSON.parse(p).game?.intro; if (i) introKeys.set(i.id, (introKeys.get(i.id) || new Set()).add(i.key)) }
 for (const id of ['faceoff', 'cascade', 'wild']) if (introKeys.get(id)?.size !== 1) fail(`pop-up card for ${id}: ${introKeys.get(id)?.size || 0} intros`)
-console.log(`PASS: ${flips} flips (${wildsSeen} wilds), ${faceoffs} face-offs, longest cascade ${maxChainSeen}, ${gmWins} GM taps, ${concessions} concessions`)
+if (!held.flip) fail(`no flip was held back by a pop-up card (${JSON.stringify(held)})`)
+console.log(`PASS: ${flips} flips (${wildsSeen} wilds), ${faceoffs} face-offs, longest cascade ${maxChainSeen}, ${gmWins} GM taps, ${concessions} concessions, held for a card: ${JSON.stringify(held)}`)
 console.log('  standings:', gm.state.standings.map(s => `${s.name} ${s.score}`).join(', '))
 for (const c of clients) c.s.close()
 cleanup(0)

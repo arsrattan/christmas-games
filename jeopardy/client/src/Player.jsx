@@ -4,7 +4,7 @@ import { useWakeLock } from './wakeLock.js'
 import { Leaves, TitleMark, TeamMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
 import { HeroPicker, HeroBadge, useRoster } from '../../../shared/HeroPicker.jsx'
 import { heroLabel } from '../../../shared/heroes.js'
-import { HowToPlay, MechanicPopup } from '../../../shared/Explain.jsx'
+import { HowToPlay, MechanicPopup, useIntroLeft } from '../../../shared/Explain.jsx'
 
 /** Phone controller. */
 export default function Player() {
@@ -287,7 +287,8 @@ function BuzzPanel({ state, act, you, picking, pickerTeam }) {
   const g = state.game
   const locked = g.lockedTeamIds.includes(you.teamId)
   const sittingOut = g.sittingOutIds.includes(you.id)
-  const live = g.stage === 'buzz' && !locked && !sittingOut
+  const wait = useIntroLeft(g.intro) // a pop-up card is up: buzzers wait for it
+  const live = g.stage === 'buzz' && !locked && !sittingOut && !wait
 
   let status
   let big = false
@@ -314,6 +315,7 @@ function BuzzPanel({ state, act, you, picking, pickerTeam }) {
       if (sittingOut) status = 'You sit this one out — it’s about you!'
       else if (missed) status = r.passed ? 'Your team passed. The others can buzz now.' : 'Not quite. The others can buzz now.'
       else if (locked) status = 'Your team is locked out.'
+      else if (wait) status = `Read the card… buzzers open in ${Math.ceil(wait / 1000)}s`
       else { status = r?.firstShot ? `${pickerTeam?.name || 'They'} ${r.passed ? 'passed' : 'missed'}. Buzz in!` : 'Buzz in!'; big = true }
       break
     }

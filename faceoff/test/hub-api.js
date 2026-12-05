@@ -1,6 +1,7 @@
 // The methods and options the party hub uses, without sockets: Room opts (teams, title, seed,
 // wilds, stateFile), seedPlayer (before and during a game) and summary() through a whole game.
 // Usage: node faceoff/test/hub-api.js
+process.env.INTRO_MS = '0' // no pop-up card hold: this drives the engine straight through
 import os from 'os'
 import path from 'path'
 import fs from 'fs'

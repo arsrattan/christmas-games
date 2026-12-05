@@ -1,5 +1,6 @@
 import { SLOTS } from './questions.js'
 import { STONES } from './stones.js'
+import { makeIntro, holdLeft, publicIntro, waitText } from '../../shared/hold.js'
 
 // Team Jeopardy engine. One instance per game (built fresh on start-game / reset).
 // Stages: board → clue (GM reads; the picking team gets the first shot) → reveal (they got it)
@@ -137,8 +138,11 @@ export class JeopardyGame {
   introduce(id) {
     if (this.seen.has(id)) return
     this.seen.add(id)
-    this.intro = { id, key: `${this.runId}:${id}` }
+    this.intro = makeIntro(id, this.runId)
   }
+
+  /** ms left on the pop-up card; buzzers wait for it. */
+  holdMs() { return holdLeft(this.intro) }
 
   /** The picking team gets the first shot at a normal clue. */
   hasFirstShot() {
@@ -236,6 +240,7 @@ export class JeopardyGame {
 
   buzz(player) {
     if (this.stage !== 'buzz') return 'Buzzers are closed'
+    if (this.holdMs()) return waitText(this.holdMs())
     if (!player.teamId || !this.room.teams.has(player.teamId)) return 'Join a team first!'
     if (this.lockedTeamIds.includes(player.teamId)) return 'Your team is locked out for this clue!'
     if (this.sittingOutIds().includes(player.id)) return "This one's about you — sit tight!"
@@ -359,7 +364,7 @@ export class JeopardyGame {
       sittingOutIds: this.sittingOutIds(),
       lastResult: this.lastResult ? { ...this.lastResult } : null,
       firstShot: this.hasFirstShot(),
-      intro: this.intro ? { ...this.intro } : null,
+      intro: publicIntro(this.intro),
     }
   }
 
