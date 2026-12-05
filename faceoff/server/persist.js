@@ -8,15 +8,18 @@ import { cleanHeroId } from '../../shared/heroes.js'
 // snapshotted (debounced, atomic rename) on every sync and restored on boot. A restored game
 // comes back PAUSED so the GM can resume once phones have reconnected. The file stays on the
 // server; the deck in it is never sent to a client.
-// Path: STATE_FILE (relative paths resolve from the repo root), default faceoff/.data/state.json.
+// Path: room.stateFile (hub option) or STATE_FILE (relative paths resolve from the repo root),
+// default faceoff/.data/state.json.
 
-const FILE = path.resolve(REPO_ROOT, process.env.STATE_FILE || path.join('faceoff', '.data', 'state.json'))
+const DEFAULT_FILE = process.env.STATE_FILE || path.join('faceoff', '.data', 'state.json')
 const DEBOUNCE_MS = 250
 const VERSION = 1
 
-let pending = null
-let queuedRoom = null
-let warned = false
+const pending = new Map() // room -> timer
+const warned = new Set() // files we already complained about
+
+/** Where this room's snapshot lives. */
+export const snapshotPath = room => path.resolve(REPO_ROOT, room?.stateFile || DEFAULT_FILE)
 
 function snapshotOf(room) {
   return {
@@ -33,34 +36,37 @@ function snapshotOf(room) {
 }
 
 function writeNow(room) {
+  const FILE = snapshotPath(room)
   try {
     fs.mkdirSync(path.dirname(FILE), { recursive: true })
     const tmp = `${FILE}.${process.pid}.tmp`
     fs.writeFileSync(tmp, JSON.stringify(snapshotOf(room)))
     fs.renameSync(tmp, FILE)
   } catch (e) {
-    if (!warned) { warned = true; console.error(`[persist] cannot write snapshot ${FILE}:`, e.message) }
+    if (!warned.has(FILE)) { warned.add(FILE); console.error(`[persist] cannot write snapshot ${FILE}:`, e.message) }
   }
 }
 
 /** Debounced (trailing) snapshot, called from Room.sync(). */
 export function saveSnapshot(room) {
-  queuedRoom = room
-  if (pending) return
-  pending = setTimeout(() => { pending = null; writeNow(queuedRoom) }, DEBOUNCE_MS)
-  pending.unref?.()
+  if (pending.has(room)) return
+  const t = setTimeout(() => { pending.delete(room); writeNow(room) }, DEBOUNCE_MS)
+  t.unref?.()
+  pending.set(room, t)
 }
 
-/** Write any pending snapshot synchronously (SIGTERM / SIGINT). */
+/** Write any pending snapshots synchronously (SIGTERM / SIGINT). */
 export function flush() {
-  if (!pending) return
-  clearTimeout(pending)
-  pending = null
-  writeNow(queuedRoom)
+  for (const [room, t] of pending) {
+    clearTimeout(t)
+    pending.delete(room)
+    writeNow(room)
+  }
 }
 
 /** Restore players and the game into a fresh room. Returns a summary or null. */
 export function loadSnapshot(room) {
+  const FILE = snapshotPath(room)
   let snap
   try {
     if (!fs.existsSync(FILE)) return null
@@ -102,5 +108,3 @@ export function loadSnapshot(room) {
   }
   return { players: room.players.size, game: gameNote, savedAt: snap.savedAt }
 }
-
-export const snapshotFile = FILE

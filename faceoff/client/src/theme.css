@@ -708,14 +708,7 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
 .fo-fdot { flex: none; width: .7em; height: .7em; border-radius: 50%; align-self: center; box-shadow: 0 0 0 2px rgba(0,0,0,.35); }
 .fo-side-hero { font-weight: 800; font-size: 1.1em; margin-top: -.6vh; }
 .fo-you-hero { display: block; font-size: .85rem; font-weight: 700; color: var(--faction, var(--cream-dim)); }
-.fo-tapnames { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.fo-tapname {
-  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left;
-  min-height: 58px; padding: 10px 12px; border-radius: var(--r-md);
-  border: 2px solid var(--walnut); background: rgba(0, 0, 0, .25);
-  box-shadow: inset 6px 0 0 var(--faction, var(--walnut)); touch-action: manipulation;
-}
-.fo-tapname:active { transform: translateY(2px); }
-.fo-tapname-name { font-weight: 800; font-size: 1.1rem; }
-.fo-tapname-hero { font-size: .8rem; font-weight: 700; color: var(--faction, var(--cream-dim)); }
 .fo-gm-hero { font-size: .8rem; color: var(--cream-dim); font-weight: 700; }
+.fo-team-icon { width: 1.3em; height: 1.3em; object-fit: contain; border-radius: 4px; flex: none; vertical-align: middle; }
+.fo-hero-tag .fo-team-icon, .fo-you-hero .fo-team-icon, .fo-side-hero .fo-team-icon { margin-right: .3em; }
+.fo-seat-head .fo-team-icon { align-self: center; }

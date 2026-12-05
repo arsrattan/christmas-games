@@ -4,42 +4,30 @@
 // (the game must come back paused with nothing lost).
 // Asserts: cascades and wilds happened, card totals are conserved after every step, and the
 // draw pile never shows up in any payload any client received.
-// Logins: a fake Jeopardy roster (ROSTER_URL) must carry names + character cards into Face-Off,
-// reserve heroes for their owners, and let a roster person join with their old player id.
+// Logins: a character card picked at join is kept; someone else's card, a card that was never
+// printed, a duplicate name and a wrong room code are refused. All sockets use the /faceoff namespace.
 // Usage: npm run faceoff:smoke          (SEED=… to try another shuffle)
 import { spawn } from 'child_process'
 import { io } from 'socket.io-client'
 import os from 'os'
 import path from 'path'
 import fs from 'fs'
-import http from 'http'
 import { loadCards } from '../server/cards.js'
 
 const PORT = 3998
 const SEED = process.env.SEED || '7'
 const STATE = path.join(os.tmpdir(), `faceoff-smoke-${Date.now()}.json`)
 const URL = `http://localhost:${PORT}`
+const NS = `${URL}/faceoff`
 const wait = ms => new Promise(r => setTimeout(r, ms))
 let server = null
 const fail = msg => { console.error('FAIL:', msg); cleanup(1) }
-function cleanup(code) { server?.kill(); rosterServer?.close(); try { fs.unlinkSync(STATE) } catch {} ; process.exit(code) }
+function cleanup(code) { server?.kill(); try { fs.unlinkSync(STATE) } catch {} ; process.exit(code) }
 process.on('unhandledRejection', e => fail(e?.message || String(e)))
-
-// A stand-in for the Jeopardy server's GET /api/roster.
-const ROSTER = [
-  { id: 'p0', name: 'Anmol', heroId: 'spider-man' }, // will join Face-Off without sending a hero
-  { id: 'jx-9', name: 'Rhea', heroId: 'thor' }, // only shows up at the end
-]
-const rosterServer = http.createServer((req, res) => {
-  if (req.url === '/api/roster') return res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ code: 'DOOM', players: ROSTER }))
-  res.writeHead(404).end()
-})
-await new Promise(r => rosterServer.listen(0, r))
-const ROSTER_URL = `http://localhost:${rosterServer.address().port}/`
 
 async function startServer() {
   server = spawn(process.execPath, ['faceoff/server/index.js'], {
-    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '', ROSTER_URL },
+    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((res, rej) => {
@@ -65,7 +53,7 @@ await startServer()
 const payloads = [] // JSON strings, in arrival order
 const clients = []
 function client(hello) {
-  const s = io(URL, { transports: ['websocket'], reconnectionDelay: 100, reconnectionDelayMax: 300 })
+  const s = io(NS, { transports: ['websocket'], reconnectionDelay: 100, reconnectionDelayMax: 300 })
   const c = { s, state: null, hello }
   s.on('state', st => { c.state = st; payloads.push(JSON.stringify(st)) })
   c.ready = new Promise((res, rej) => s.on('connect', () => s.emit('hello', hello, a => (a?.error ? rej(new Error(a.error)) : res()))))
@@ -90,18 +78,8 @@ const tv = client({ role: 'host' })
 const names = ['Anmol', 'Shanaya', 'Arav', 'Jess P.', 'Dom', 'Priya']
 await Promise.all([gm.ready, tv.ready]).catch(e => fail(e.message))
 const phones = []
-// Anmol sends no hero (gets spider-man from the roster); Shanaya picks phoenix; the rest no card / unchanged.
-const HERO = { 1: 'phoenix', 2: null }
-{
-  // the server pulls the roster at boot; make sure it has it before anyone joins
-  const t0 = Date.now()
-  while (true) {
-    const j = await (await fetch(`${URL}/api/roster`)).json()
-    if (j.source === 'jeopardy' && j.players.some(p => p.id === 'jx-9')) break
-    if (Date.now() - t0 > 4000) fail('roster was never imported from ROSTER_URL')
-    await wait(50)
-  }
-}
+// Anmol picks spider-man, Shanaya phoenix, Arav "no card"; the rest send no hero at all.
+const HERO = { 0: 'spider-man', 1: 'phoenix', 2: null }
 for (const [i, name] of names.entries()) { // one at a time: seats follow join order
   const hello = { role: 'player', code: 'FACE', playerId: `p${i}`, name }
   if (i in HERO) hello.heroId = HERO[i]
@@ -125,26 +103,23 @@ function scan() {
 scan()
 if (revealed.size) fail(`lobby payloads already contain ${revealed.size} categories`)
 
-// ---- logins: heroes from the roster, reserved heroes, bad joins refused ----
+// ---- logins: picked heroes kept, bad joins refused ----
 {
   const heroOf = id => gm.state.players.find(p => p.id === id)?.heroId
-  if (heroOf('p0') !== 'spider-man') fail(`Anmol should have spider-man from tonight's roster, has ${heroOf('p0')}`)
+  if (heroOf('p0') !== 'spider-man') fail(`Anmol did not keep the hero he picked, has ${heroOf('p0')}`)
   if (heroOf('p1') !== 'phoenix') fail('Shanaya did not keep the hero she picked')
   if (heroOf('p2') !== null) fail('a no-card player got a hero')
-  const bad = io(URL, { transports: ['websocket'] })
+  const bad = io(NS, { transports: ['websocket'] })
   await new Promise(res => bad.on('connect', res))
   const try_ = msg => new Promise(res => bad.emit('hello', { role: 'player', code: 'FACE', playerId: 'x', name: 'X', ...msg }, res))
   if (!(await try_({ code: 'NOPE' }))?.error) fail('wrong room code accepted')
   if (!(await try_({ name: 'dom' }))?.error) fail('duplicate name accepted')
   if (!(await try_({ heroId: 'phoenix' }))?.error) fail("someone else's hero (from this room) was accepted")
-  if (!(await try_({ heroId: 'thor' }))?.error) fail("a hero reserved on tonight's roster was accepted")
-  if (!(await try_({ name: 'Rhea' }))?.error) fail("a roster person's name was taken by a different phone")
   if (!(await try_({ heroId: 'hulk' }))?.error) fail('a character that was never printed was accepted')
   bad.close()
   const roster = await (await fetch(`${URL}/api/roster`)).json()
-  const rhea = roster.players.find(p => p.id === 'jx-9')
-  if (!rhea || rhea.here || rhea.heroId !== 'thor') fail('Rhea (roster only) missing from /api/roster')
-  if (roster.players.filter(p => p.here).length !== 6) fail('/api/roster should list the 6 players here')
+  if (roster.code !== 'FACE' || roster.players.length !== 6) fail('/api/roster should list the 6 players in this room (and no refused joins)')
+  if (roster.players.find(p => p.id === 'p1')?.heroId !== 'phoenix') fail('/api/roster lost a taken hero')
 }
 
 if (!(await phones[0].act('flip'))?.error) fail('flip allowed in the lobby')
@@ -292,12 +267,12 @@ if (fg.canUndo) {
   }
 }
 
-// A roster person shows up after the game: same id, their card, one tap.
+// Someone shows up after the game: they're in the room with their card, and the end screen stays.
 {
-  const rhea = client({ role: 'player', code: 'FACE', playerId: 'jx-9', name: 'Rhea' })
-  await rhea.ready.catch(e => fail(`roster login: ${e.message}`))
+  const rhea = client({ role: 'player', code: 'FACE', playerId: 'jx-9', name: 'Rhea', heroId: 'thor' })
+  await rhea.ready.catch(e => fail(`late login: ${e.message}`))
   await until(() => gm.state.players.some(p => p.id === 'jx-9'), 'Rhea in the room')
-  if (gm.state.players.find(p => p.id === 'jx-9').heroId !== 'thor') fail('roster login lost the hero')
+  if (gm.state.players.find(p => p.id === 'jx-9').heroId !== 'thor') fail('late login lost the hero')
   if (gm.state.phase !== 'end') fail('a late login changed the phase')
 }
 

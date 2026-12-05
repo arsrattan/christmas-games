@@ -1,28 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { socket, useRoomState, useConnected, hello, send, getIdentity, saveIdentity, clearIdentity, newPlayerId } from './socket.js'
 import { useWakeLock } from './wakeLock.js'
-import { Leaves, TitleMark, useToast, ackWith, ConfirmButton } from './components.jsx'
+import { Leaves, TitleMark, useToast, ackWith, ConfirmButton, factionOf, TeamIcon } from './components.jsx'
 import { Gem, WildPair, GEMS } from './Gem.jsx'
 import { HeroPicker } from '../../../shared/HeroPicker.jsx'
-import { heroById, FACTIONS } from '../../../shared/heroes.js'
+import { heroById } from '../../../shared/heroes.js'
 
-/**
- * Join links. From Jeopardy's "Next game" button: /?code=FACE&pid=…&name=Anmol&hero=spider-man
- * (same player id and card all night). A plain /?code=FACE&name=Dom just fills the form.
- */
-function identityFromUrl() {
+/** A plain /?code=FACE&name=Dom link just fills the join form. */
+function prefillFromUrl() {
   try {
     const q = new URLSearchParams(window.location.search)
     const code = (q.get('code') || '').trim().toUpperCase()
     const name = (q.get('name') || '').trim().slice(0, 20)
-    const pid = (q.get('pid') || '').trim().slice(0, 80)
-    const hero = q.has('hero') ? (q.get('hero') || '').trim() || null : undefined
-    if (code || name || pid) window.history.replaceState(null, '', window.location.pathname)
-    return { code, name, pid, hero }
-  } catch { return { code: '', name: '', pid: '', hero: undefined } }
+    if (code || name) window.history.replaceState(null, '', window.location.pathname)
+    return { code, name }
+  } catch { return { code: '', name: '' } }
 }
 
-/** This server's login list (tonight's roster + people already here), polled while joining. */
+/** This room's players (to hide taken cards) and its code, polled while joining. Absent inside the hub. */
 function useLoginRoster(active) {
   const [roster, setRoster] = useState({ code: '', players: [] })
   useEffect(() => {
@@ -39,30 +34,13 @@ function useLoginRoster(active) {
   return roster
 }
 
-const heroStyle = heroId => { const h = heroById(heroId); return h ? { '--faction': FACTIONS[h.faction] } : undefined }
-
 /** Phone controller. */
 export default function Player() {
   const state = useRoomState()
   const connected = useConnected()
   const [toast, show] = useToast()
-  const [prefill] = useState(identityFromUrl)
-  const [identity, setIdentity] = useState(() => {
-    const saved = getIdentity()
-    // a hand-off link from Jeopardy wins over whatever this phone had (it's the same person)
-    if (prefill.pid && prefill.code && prefill.name) {
-      const id = { playerId: prefill.pid, name: prefill.name, code: prefill.code, heroId: prefill.hero ?? null }
-      saveIdentity(id)
-      return id
-    }
-    if (saved) return saved
-    if (prefill.code && prefill.name && prefill.hero !== undefined) {
-      const id = { playerId: newPlayerId(), name: prefill.name, code: prefill.code, heroId: prefill.hero }
-      saveIdentity(id)
-      return id
-    }
-    return null
-  })
+  const [prefill] = useState(prefillFromUrl)
+  const [identity, setIdentity] = useState(() => getIdentity())
   const [joined, setJoined] = useState(false)
   const [joinError, setJoinError] = useState(null)
   const [kicked, setKicked] = useState(false)
@@ -101,19 +79,12 @@ export default function Player() {
   if (!inRoom) {
     body = (
       <Join
+        title={state?.title}
         initial={identity || prefill}
         roster={roster}
         error={joinError}
         kicked={kicked}
         pending={!!identity && !joinError && !joined}
-        onPick={entry => {
-          // one tap: become the person from tonight's roster (same id, same card)
-          const id = { playerId: entry.id, name: entry.name, code: roster.code, heroId: entry.heroId || null }
-          saveIdentity(id)
-          setKicked(false)
-          setJoinError(null)
-          setIdentity(id)
-        }}
         onJoin={(name, code, heroId) => {
           const id = { playerId: identity?.playerId || newPlayerId(), name, code, heroId }
           saveIdentity(id)
@@ -132,6 +103,7 @@ export default function Player() {
   }
 
   const seat = state?.game?.seats.find(s => s.id === you?.id)
+  const youTeam = factionOf(state?.teams, you?.heroId)
   return (
     <>
       <Leaves count={6} />
@@ -141,7 +113,7 @@ export default function Player() {
           <div className="phone-head">
             <div className="who">
               {you.name}
-              {heroById(you.heroId) && <span className="fo-you-hero" style={heroStyle(you.heroId)}>{heroById(you.heroId).name}</span>}
+              {youTeam && <span className="fo-you-hero" style={{ '--faction': youTeam.color || undefined }}><TeamIcon team={youTeam} />{heroById(you.heroId).name}</span>}
             </div>
             {seat && <div className="score" aria-label="Cards won">{seat.score}<span className="fo-score-lbl"> won</span></div>}
           </div>
@@ -169,15 +141,12 @@ function useBuzzOnCue(state, you) {
   }, [state, you])
 }
 
-function Join({ initial, roster, error, kicked, pending, onPick, onJoin }) {
+function Join({ title, initial, roster, error, kicked, pending, onJoin }) {
   const [name, setName] = useState(initial?.name || '')
   const [code, setCode] = useState(initial?.code || '')
-  const [heroId, setHeroId] = useState(initial?.heroId ?? initial?.hero)
-  const [showNew, setShowNew] = useState(false)
+  const [heroId, setHeroId] = useState(initial?.heroId)
   // this server knows its own room code; save newcomers the typing
   useEffect(() => { if (!code && roster.code) setCode(roster.code) }, [roster.code]) // eslint-disable-line
-  // anyone not currently connected here can be claimed by tapping their name
-  const tappable = roster.players.filter(p => !(p.here && p.connected))
   const taken = new Set(roster.players.filter(p => p.heroId && p.id !== initial?.playerId).map(p => p.heroId))
   const submit = e => {
     e.preventDefault()
@@ -186,45 +155,27 @@ function Join({ initial, roster, error, kicked, pending, onPick, onJoin }) {
     if (!c || !n || heroId === undefined) return
     onJoin(n, c, heroId)
   }
-  const form = (
-    <form className="stack" onSubmit={submit}>
-      <div>
-        <label className="lbl" htmlFor="code">Room code</label>
-        <input id="code" className="field" value={code} onChange={e => setCode(e.target.value.toUpperCase())}
-          autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={8}
-          style={{ fontFamily: 'var(--display)', letterSpacing: '.12em', fontSize: '1.4rem' }} />
-        <label className="lbl" htmlFor="name">Your name</label>
-        <input id="name" className="field" value={name} onChange={e => setName(e.target.value)} maxLength={20} autoComplete="given-name" />
-        <label className="lbl">Which character card did you get?</label>
-        <HeroPicker taken={taken} value={heroId} onChange={setHeroId} />
-      </div>
-      <button className="btn gold block" type="submit" disabled={!name.trim() || !code.trim() || heroId === undefined || pending}>
-        {pending ? 'Joining…' : heroId === undefined ? 'Pick your card to join' : 'Join game'}
-      </button>
-    </form>
-  )
   return (
     <div className="stack" style={{ marginTop: '4vh' }}>
-      <TitleMark />
+      <TitleMark title={title} />
       <p className="muted" style={{ marginTop: 8 }}>Match gems, shout fast, steal cards. Doom is watching.</p>
       {kicked && <p className="err">The host removed you from the game. You can rejoin below.</p>}
       {error && <p className="err" role="alert">{error}</p>}
-      {tappable.length > 0 && (
-        <div className="panel stack">
-          <h2 style={{ fontSize: '1.5rem' }}>Tap your name</h2>
-          <div className="fo-tapnames">
-            {tappable.map(p => (
-              <button key={p.id} type="button" className="fo-tapname" style={heroStyle(p.heroId)} disabled={pending} onClick={() => onPick(p)}>
-                <span className="fo-tapname-name">{p.name}</span>
-                <span className="fo-tapname-hero">{heroById(p.heroId)?.name || 'no card'}</span>
-              </button>
-            ))}
-          </div>
+      <form className="stack" onSubmit={submit}>
+        <div>
+          <label className="lbl" htmlFor="code">Room code</label>
+          <input id="code" className="field" value={code} onChange={e => setCode(e.target.value.toUpperCase())}
+            autoCapitalize="characters" autoComplete="off" autoCorrect="off" spellCheck={false} maxLength={8}
+            style={{ fontFamily: 'var(--display)', letterSpacing: '.12em', fontSize: '1.4rem' }} />
+          <label className="lbl" htmlFor="name">Your name</label>
+          <input id="name" className="field" value={name} onChange={e => setName(e.target.value)} maxLength={20} autoComplete="given-name" />
+          <label className="lbl">Which character card did you get?</label>
+          <HeroPicker taken={taken} value={heroId} onChange={setHeroId} />
         </div>
-      )}
-      {tappable.length > 0 && !showNew
-        ? <button type="button" className="btn ghost block" onClick={() => setShowNew(true)}>I'm not on the list</button>
-        : form}
+        <button className="btn gold block" type="submit" disabled={!name.trim() || !code.trim() || heroId === undefined || pending}>
+          {pending ? 'Joining…' : heroId === undefined ? 'Pick your card to join' : 'Join game'}
+        </button>
+      </form>
     </div>
   )
 }

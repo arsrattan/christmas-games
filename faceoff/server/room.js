@@ -1,18 +1,32 @@
 import { saveSnapshot } from './persist.js'
 import { loadCards } from './cards.js'
 import { FaceoffGame } from './game.js'
-import { RosterImport } from './roster.js'
-import { heroById } from '../../shared/heroes.js'
+import { heroById, cleanHeroId, FACTIONS } from '../../shared/heroes.js'
 
 export const TITLE = (process.env.TITLE || 'Multiverse Face-Off').trim()
 const NAME_MAX = 20
 const MIN_PLAYERS = 2
+const blank = v => v == null || v === ''
+const clampWilds = v => Math.max(0, Math.min(12, Math.floor(Number(v) || 0)))
+const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX)
 
-/** The one room: players (seated in join order), the card list and the game. */
+/**
+ * The one room: players (seated in join order), the card list and the game.
+ * `nsp` is the Socket.IO namespace (/faceoff). `opts` (all optional, for the party hub):
+ * { title, teams: [{ name, color, icon }], sheetUrl, cardsCsv, stateFile, seed, wilds }.
+ * Without them it runs on the env vars, as standalone.
+ */
 export class Room {
-  constructor(io, code) {
-    this.io = io
+  constructor(nsp, code, opts = {}) {
+    this.nsp = nsp
     this.code = code
+    this.title = String(opts.title || '').trim() || TITLE
+    // display only: faction icon/color for each hero, matched by hero.faction === team.name
+    this.teams = Array.isArray(opts.teams)
+      ? opts.teams.filter(t => t && t.name).map(t => ({ name: String(t.name), color: t.color || FACTIONS[t.name] || null, icon: t.icon || null }))
+      : Object.entries(FACTIONS).map(([name, color]) => ({ name, color, icon: null }))
+    this.cardSource = { sheetUrl: opts.sheetUrl, cardsCsv: opts.cardsCsv }
+    this.stateFile = opts.stateFile || null
     this.players = new Map() // id -> { id, name, connected, socketId, joinedAt }
     this.joinSeq = 0
     this.displays = new Set()
@@ -20,16 +34,14 @@ export class Room {
     this.phase = 'lobby' // 'lobby' | 'game' | 'end'
     this.game = null // FaceoffGame
     this.cards = { cards: [], source: 'file', error: null }
-    this.seed = process.env.SEED != null && process.env.SEED !== '' ? process.env.SEED : null
-    this.wilds = process.env.WILDS != null && process.env.WILDS !== '' ? Math.max(0, Math.min(12, Math.floor(Number(process.env.WILDS) || 0))) : 6
+    this.seed = !blank(opts.seed) ? String(opts.seed) : !blank(process.env.SEED) ? process.env.SEED : null
+    this.wilds = !blank(opts.wilds) ? clampWilds(opts.wilds) : !blank(process.env.WILDS) ? clampWilds(process.env.WILDS) : 6
     this.gamesStarted = 0
     this.rev = 0 // bumps on every sync; acks carry it so clients/tests know which state reflects their action
-    this.roster = new RosterImport(process.env.ROSTER_URL)
-    this.roster.onChange = () => this.sync()
   }
 
   async loadCards() {
-    this.cards = await loadCards()
+    this.cards = await loadCards(this.cardSource)
     return this.cards
   }
 
@@ -43,8 +55,6 @@ export class Room {
    */
   checkJoin(playerId, name, heroId) {
     if (this.nameTaken(name, playerId)) return 'That name is already taken: pick another!'
-    const tonight = [...this.roster.entries.values()].find(e => e.id !== playerId && e.name.trim().toLowerCase() === name.trim().toLowerCase())
-    if (tonight && !this.players.has(tonight.id)) return `${tonight.name} is already on tonight's roster: tap your name instead.`
     if (heroId) {
       const holder = this.heroHolder(heroId, playerId)
       if (holder) return `${heroById(heroId).name} is already taken by ${holder.name}`
@@ -52,20 +62,16 @@ export class Room {
     return null
   }
 
-  /** Someone else (in this room, or on tonight's roster) holding this hero, or null. */
+  /** Someone else in this room holding this hero, or null. */
   heroHolder(heroId, exceptId) {
     for (const p of this.players.values()) if (p.id !== exceptId && p.heroId === heroId) return p
-    // a roster entry only counts until that person joins here; after that their local record wins
-    for (const e of this.roster.entries.values()) if (e.id !== exceptId && !this.players.has(e.id) && e.heroId === heroId) return e
     return null
   }
 
   addPlayer(socket, { playerId, name, heroId }) {
     let p = this.players.get(playerId)
     if (!p) {
-      // first time in Face-Off: an id from tonight's roster brings its hero along
-      const known = this.roster.entries.get(playerId)
-      p = { id: playerId, name, heroId: known?.heroId || null, connected: true, socketId: socket.id, joinedAt: ++this.joinSeq }
+      p = { id: playerId, name, heroId: null, connected: true, socketId: socket.id, joinedAt: ++this.joinSeq }
       this.players.set(playerId, p)
       // Late joiners get a seat at the end of the rotation.
       if (this.phase === 'game' && this.game) this.game.addSeat(playerId)
@@ -76,6 +82,29 @@ export class Room {
     p.socketId = socket.id
     socket.data.role = 'player'
     socket.data.playerId = playerId
+  }
+
+  /**
+   * Hub: register a player before their phone connects (or update their name / card).
+   * New players queue up in seat order like a join; during a game they get a seat at the end.
+   * The hub's registration wins: anyone else here holding the same card loses it. No sync.
+   */
+  seedPlayer({ id, name, heroId } = {}) {
+    if (!id) return
+    id = String(id)
+    let p = this.players.get(id)
+    if (!p) {
+      p = { id, name: cleanName(name) || '?', heroId: null, connected: false, socketId: null, joinedAt: ++this.joinSeq }
+      this.players.set(id, p)
+    } else if (cleanName(name)) {
+      p.name = cleanName(name)
+    }
+    const hero = heroId === undefined ? undefined : cleanHeroId(heroId)
+    if (hero !== undefined) {
+      if (hero) for (const o of this.players.values()) if (o.id !== id && o.heroId === hero) o.heroId = null
+      p.heroId = hero
+    }
+    if (this.phase === 'game' && this.game && !this.game.seatOf(id)) this.game.addSeat(id)
   }
 
   nameTaken(name, playerId) {
@@ -99,7 +128,7 @@ export class Room {
     if (!p) return 'No such player'
     this.game?.removeSeat(playerId)
     this.players.delete(playerId)
-    const s = p.socketId && this.io.sockets.sockets.get(p.socketId)
+    const s = p.socketId && this.nsp.sockets.get(p.socketId)
     if (s) {
       s.data.playerId = null
       s.emit('kicked')
@@ -176,10 +205,6 @@ export class Room {
         console.log(`[cards] reloaded ${describeCards(this.cards)}`)
         return this.cards.cards.length ? null : (this.cards.error || 'No cards loaded')
       case 'kick': return this.removePlayer(payload.playerId)
-      case 'refresh-roster':
-        if (!this.roster.enabled) return 'No ROSTER_URL set: Face-Off is running on its own roster'
-        await this.roster.refresh()
-        return this.roster.error
       case 'clear-hero': {
         const p = this.players.get(payload.playerId)
         if (!p) return 'No such player'
@@ -224,8 +249,9 @@ export class Room {
   publicState() {
     const players = [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt)
     return {
-      title: TITLE,
+      title: this.title,
       code: this.code,
+      teams: this.teams,
       phase: this.phase,
       players: players.map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, connected: p.connected })),
       cards: {
@@ -236,7 +262,6 @@ export class Room {
       },
       game: this.game ? this.game.publicState(this.nameOf, this.connectedOf, this.heroOf) : null,
       standings: this.game && this.phase !== 'lobby' ? this.game.standings(this.nameOf).map(s => ({ ...s, heroId: this.heroOf(s.id) })) : [],
-      roster: { ...this.roster.status(), error: this.roster.error ? 'Tonight\'s roster is unreachable: see the GM console.' : null },
     }
   }
 
@@ -246,25 +271,40 @@ export class Room {
     const pub = { rev: this.rev, ...this.publicState() }
     for (const s of this.displays) s.emit('state', { role: 'host', ...pub })
     if (this.gms.size) {
-      const gm = { role: 'gm', ...pub, cards: { ...pub.cards, error: this.cards.error }, roster: this.roster.status() }
+      const gm = { role: 'gm', ...pub, cards: { ...pub.cards, error: this.cards.error } }
       for (const s of this.gms) s.emit('state', gm)
     }
     for (const p of this.players.values()) {
       if (!p.connected) continue
-      const s = this.io.sockets.sockets.get(p.socketId)
+      const s = this.nsp.sockets.get(p.socketId)
       if (!s) continue
       s.emit('state', { role: 'player', ...pub, you: { id: p.id, name: p.name, heroId: p.heroId || null } })
     }
   }
 
-  /** Everyone a phone can log in as: tonight's roster plus anyone who joined here directly. */
+  /** This room's players, for the standalone join screen (which cards are taken). */
   rosterView() {
-    const out = new Map()
-    for (const e of this.roster.entries.values()) out.set(e.id, { id: e.id, name: e.name, heroId: e.heroId, here: false, connected: false })
-    for (const p of [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt)) {
-      out.set(p.id, { id: p.id, name: p.name, heroId: p.heroId || null, here: true, connected: p.connected })
+    const players = [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt)
+    return { code: this.code, players: players.map(p => ({ id: p.id, name: p.name, heroId: p.heroId || null, connected: p.connected })) }
+  }
+
+  /** Hub: where this game stands. Face-Off standings are per player; most cards wins. */
+  summary() {
+    const g = this.game
+    const over = this.phase === 'end' || (this.phase === 'game' && !!g?.over)
+    const status = !g || this.phase === 'lobby' ? 'not-started' : over ? 'finished' : 'in-progress'
+    if (status === 'not-started') return { status, headline: null, standings: [] }
+    const standings = g.standings(this.nameOf).map(s => ({ name: s.name, score: s.score }))
+    let headline = null
+    if (status === 'finished' && standings.length) {
+      const top = standings[0].score
+      const cards = `${top} ${top === 1 ? 'card' : 'cards'}`
+      const winners = standings.filter(s => s.score === top).map(s => s.name)
+      if (top <= 0) headline = 'Nobody won a card'
+      else if (winners.length === 1) headline = `${winners[0]} wins with ${cards}`
+      else headline = `${winners.slice(0, -1).join(', ')} & ${winners.at(-1)} tie with ${cards}`
     }
-    return { code: this.code, source: this.roster.enabled ? 'jeopardy' : 'local', players: [...out.values()] }
+    return { status, headline, standings }
   }
 }
 
