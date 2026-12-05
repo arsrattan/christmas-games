@@ -2,10 +2,11 @@ import React, { useEffect, useRef, useState } from 'react'
 import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
 import { Leaves, TitleMark, factionOf, TeamIcon } from './components.jsx'
-import { Gem, WildPair, GEMS } from './Gem.jsx'
+import { Gem } from './Gem.jsx'
 import { heroById } from '../../../shared/heroes.js'
 import { HowToPlay } from '../../../shared/Explain.jsx'
 import { Intro } from './Intro.jsx'
+import { Table } from './Table.jsx'
 import { useFitBox } from '../../../shared/fit.js'
 
 /** "Spider-Man" in faction color, with the faction icon if there is one. */
@@ -120,94 +121,6 @@ function Lobby({ state }) {
   )
 }
 
-
-/** Up to 15 seats, sized so the whole table fits a 16:9 TV with no scrolling. */
-function gridFor(n) {
-  if (n <= 3) return { cols: Math.max(n, 1), rows: 1 }
-  if (n <= 4) return { cols: 2, rows: 2 }
-  if (n <= 6) return { cols: 3, rows: 2 }
-  if (n <= 8) return { cols: 4, rows: 2 }
-  if (n <= 12) return { cols: 4, rows: 3 }
-  if (n <= 15) return { cols: 5, rows: 3 }
-  if (n <= 20) return { cols: 5, rows: 4 }
-  return { cols: 6, rows: Math.ceil(n / 6) }
-}
-
-function Table({ state }) {
-  const g = state.game
-  const turn = g.seats.find(s => s.id === g.turnPlayerId)
-  const { cols, rows } = gridFor(g.seats.length)
-  const inFaceoff = new Set(g.faceoff ? [g.faceoff.a.id, g.faceoff.b.id] : [])
-  const leader = Math.max(0, ...g.seats.map(s => s.score))
-  return (
-    <div className="fo-table">
-      <div className="fo-center">
-        <div className="fo-turn">
-          <span className="mono">Up next</span>
-          <b>{turn ? turn.name : '—'}</b>
-        </div>
-        <LastResult g={g} />
-        <div className="fo-deck">
-          <span className="mono">Deck</span>
-          <b>{g.deckCount}</b>
-        </div>
-        <div className={`fo-wild${g.wild ? ' on' : ''}`}>
-          <span className="mono">Wild</span>
-          {g.wild ? <WildPair key={g.wild.id} symbols={g.wild.symbols} size="1.9em" /> : <span className="muted">none yet</span>}
-        </div>
-      </div>
-      <div className="fo-grid" style={{ '--cols': cols, '--rows': rows }}>
-        {g.seats.map(s => (
-          <SeatCard key={s.id} s={s} team={factionOf(state.teams, s.heroId)} turn={s.id === g.turnPlayerId} hot={inFaceoff.has(s.id)} leader={s.score > 0 && s.score === leader} flipN={g.lastFlip?.playerId === s.id ? g.lastFlip.n : 0} />
-        ))}
-      </div>
-    </div>
-  )
-}
-
-function SeatCard({ s, team, turn, hot, leader, flipN }) {
-  return (
-    <div className={`fo-seat${turn ? ' turn' : ''}${hot ? ' hot' : ''}${s.connected ? '' : ' offline'}`} style={s.showing ? { '--gem-c': GEMS[s.showing.symbol].color } : undefined}>
-      <div className="fo-seat-in" key={`${s.showing?.id ?? 'none'}-${flipN}`}>
-        <div className="fo-seat-head">
-          {team?.icon
-            ? <span title={heroById(s.heroId).name} style={{ display: 'contents' }}><TeamIcon team={team} /></span>
-            : team?.color && <span className="fo-fdot" style={{ background: team.color }} title={heroById(s.heroId).name} />}
-          <span className="fo-name">{s.name}{leader && <span className="fo-crown" title="Leading"> ★</span>}</span>
-          <span className="fo-won" title="Cards won">{s.score}</span>
-        </div>
-        {s.showing ? (
-          <div className="fo-card">
-            <Gem symbol={s.showing.symbol} size="2.3em" />
-            <span className="fo-cat">{s.showing.category}</span>
-          </div>
-        ) : (
-          <div className="fo-card empty"><span className="muted">{turn ? 'flipping…' : 'no card'}</span></div>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** "Dom took A Christmas movie" for a few seconds after each result. */
-function LastResult({ g }) {
-  const r = g.lastResult
-  const [visible, setVisible] = useState(false)
-  const key = r ? JSON.stringify(r) : ''
-  useEffect(() => {
-    if (!r) { setVisible(false); return undefined }
-    setVisible(true)
-    const t = setTimeout(() => setVisible(false), 4500)
-    return () => clearTimeout(t)
-  }, [key]) // eslint-disable-line
-  if (!r || !visible) return <div className="fo-result" />
-  const name = id => g.seats.find(s => s.id === id)?.name || '?'
-  let text
-  if (r.winnerId) text = <><b>{name(r.winnerId)}</b> beats {name(r.loserId)}</>
-  else if (r.skipped) text = <>Face-off skipped</>
-  else if (r.undone) text = <>Last result undone</>
-  return <div className="fo-result show" key={key}>{text}</div>
-}
 
 function FaceoffSplash({ f, wild, teams }) {
   const cascade = f.chain > 1
