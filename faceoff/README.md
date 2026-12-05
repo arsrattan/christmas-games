@@ -2,8 +2,12 @@
 
 A fast, loud category card game for the TV and everyone's phones. Flip a card, and if your gem
 matches someone else's, you both race to shout an example of the **other** person's category.
-Same stack and look as [MCU Jeopardy](../jeopardy/): one Node process (Express + Socket.IO)
-serving a React/Vite client.
+Same stack and look as [MCU Jeopardy](../jeopardy/): Express + Socket.IO serving a React/Vite client.
+
+Tonight it normally runs **inside the party hub** (`party/`): one server, one URL, players register
+once there, and the GM launches Face-Off from the hub. It still runs **standalone** too
+(`npm run faceoff:start`), with its own join screen. Either way all game traffic is on the
+Socket.IO namespace `/faceoff`.
 
 ## Views
 
@@ -11,27 +15,20 @@ serving a React/Vite client.
 |---|---|---|
 | `/host` | TV | Lobby with join URL and code; in game, every player's showing card (up to 15 on a 16:9 screen), whose turn it is, the active wild, and the full-screen **FACE-OFF** splash showing what each player must name. Final standings with the Santa Cup banner. |
 | `/gm` | Game master | Two big "X wins" buttons per face-off (pinned to the bottom of the phone), skip, undo, flip for a player whose phone died, pause, end early, ±1 scores, kick, reset. |
-| `/` | Phones | Log in (tap your name, or name + character card), your card, a big **Flip** button on your turn, and during your face-off the category you need plus **They got me**. Keeps the screen awake. |
+| `/` | Phones | Join (standalone: room code, name + character card), your card, a big **Flip** button on your turn, and during your face-off the category you need plus **They got me**. Keeps the screen awake. |
 
-## Logging in (once a night)
+## Logging in
 
-Everyone logs in once at the start of the night in Jeopardy: they type their name and pick the
-character card they were dealt at the door. Taken cards are hidden. The card's metadata (faction,
-Civil War side, White Elephant power) comes from [`shared/heroes.js`](../shared/heroes.js),
-which `npm run heroes:check` keeps in sync with the printed cards.
+In the hub, everyone registers once (name + the character card they were dealt at the door) and the
+hub seeds them into Face-Off (`room.seedPlayer`), in registration order. Phones switch into the game
+already logged in.
 
-Face-Off picks that login up two ways:
-
-- **Tap your name.** With `ROSTER_URL` pointing at the Jeopardy service, Face-Off pulls tonight's
-  roster from `ROSTER_URL/api/roster`. The phone join screen lists everyone who isn't already in,
-  as "Anmol · Spider-Man", and one tap logs them in with the same player id and card.
-  Cards claimed in Jeopardy stay reserved for their owners.
-- **The Next game button.** With `FACEOFF_URL` set on the Jeopardy service, Jeopardy's end screen
-  shows "Next game: Multiverse Face-Off →", which links to `/?code=FACE&pid=…&name=…&hero=…` and
-  logs the phone straight in.
-
-Anyone new taps **I'm not on the list**, then types a name and picks a card (or "I didn't get a card").
-Without `ROSTER_URL`, Face-Off just runs on its own roster.
+Standalone, a phone types the room code and a name and picks its card (or "I didn't get a card").
+Cards already held by someone in the room are hidden, and the server refuses a taken card, a card
+that was never printed, or a name someone here already has. The GM can clear a player's card.
+The card's metadata (faction, Civil War side, White Elephant power) comes from
+[`shared/heroes.js`](../shared/heroes.js), which `npm run heroes:check` keeps in sync with the
+printed cards.
 
 ## Rules (as the app runs them)
 
@@ -54,7 +51,8 @@ GM judgment calls the app supports:
 - **Undo** the last result: works until the next flip, even from the end screen. After a flip, use ±1.
 - **Flip for** the current player, if their phone died.
 
-Late arrivals get a seat at the end of the rotation. A kicked player's cards leave the game.
+Late arrivals (joining, or registered in the hub mid-game) get a seat at the end of the rotation.
+A kicked player's cards leave the game.
 
 ## The eight gems
 
@@ -79,18 +77,27 @@ Something Doctor Doom would ban,star
   phone (File → Share → Publish to web → CSV). Then tap **Reload cards** in the GM lobby. If the
   sheet can't be loaded, the file is used instead.
 
-## Settings (env)
+## Settings
 
-| Var | Default | |
-|---|---|---|
-| `PORT` | `3003` | |
-| `ROOM_CODE` | `FACE` | |
-| `ROSTER_URL` | (none) | Base URL of the Jeopardy service, for tonight's logins |
-| `SHEET_CSV_URL` | (none) | Google Sheet CSV, tried before the file |
-| `CARDS_CSV` | `faceoff/content/cards.csv` | |
-| `WILDS` | `6` | Wild cards per deck (0–12) |
-| `SEED` | (random) | Fixed shuffle, for rehearsals and the smoke test |
-| `STATE_FILE` | `faceoff/.data/state.json` | Players and the whole game survive a restart; a restored game comes back **paused** |
+Standalone reads env vars. In the hub, `new Room(nsp, code, opts)` takes the same settings as
+options (from `party.config.yaml`); any option left out falls back to the env var, then the default.
+
+| Env var | Room option | Default | |
+|---|---|---|---|
+| `PORT` | (hub's port) | `3003` | |
+| `ROOM_CODE` | `code` (2nd argument) | `FACE` | |
+| `TITLE` | `title` | `Multiverse Face-Off` | Shown on every screen; the last word is the gold one |
+| | `teams` | the three factions, no icons | `[{ name, color, icon }]`: a hero's faction (`Avengers`, `X-Men`, `Fantastic Four`) picks its color and icon on the TV and phone. Display only |
+| `SHEET_CSV_URL` | `sheetUrl` | (none) | Google Sheet CSV, tried before the file. `''` means no sheet |
+| `CARDS_CSV` | `cardsCsv` | `faceoff/content/cards.csv` | Relative paths are from the repo root |
+| `WILDS` | `wilds` | `6` | Wild cards per deck (0–12) |
+| `SEED` | `seed` | (random) | Fixed shuffle, for rehearsals and the smoke test |
+| `STATE_FILE` | `stateFile` | `faceoff/.data/state.json` | Players and the whole game survive a restart; a restored game comes back **paused** |
+
+The hub also calls `room.seedPlayer({ id, name, heroId })`, `room.removePlayer(id)`,
+`room.summary()` (`{ status: 'not-started' | 'in-progress' | 'finished', headline, standings }`,
+e.g. `'Marcus wins with 9 cards'`), `room.loadCards()` and `room.sync()`, and wires the socket
+handlers with `wire(nsp, room)` from `server/sockets.js`.
 
 ## Run it
 
@@ -100,24 +107,27 @@ npm run faceoff:build
 npm run faceoff:start            # http://localhost:3003  (/host, /gm, /)
 npm run faceoff:dev              # hot reload on :5175
 npm run faceoff:smoke            # plays a whole deck with 6 simulated phones, prints PASS
+node faceoff/test/hub-api.js     # the hub's options and methods, no server needed
 ```
 
 **Rehearse as GM:** start the server with `SEED=1`, then run
 `node faceoff/test/stage.js --players 10 --humans 1`. It seats 10 bots and waits for your phone to
 join, then plays until you're in a face-off. Add `--hold table` to stop between face-offs, or
-`--cascade` to hold on a cascade.
+`--cascade` to hold on a cascade. Against the hub, add `--url <hub URL> --code <room code>`
+(`--ns` defaults to `/faceoff`).
 
 ## Files
 
 ```
-server/index.js     Express + Socket.IO, /api/roster, serves client/dist
-server/room.js      players (seated in join order), logins + hero claims, actions, state sync
+server/index.js     standalone server: Express + Socket.IO (/faceoff), /api/roster, serves client/dist
+server/sockets.js   wire(nsp, room): the hello / action / disconnect handlers
+server/room.js      players (seated in join order), logins + hero claims, actions, state sync, hub API
 server/game.js      the engine: deck, flips, face-offs, cascades, wilds, undo/skip (pure, JSON)
-server/roster.js    tonight's roster from the Jeopardy service (ROSTER_URL)
 server/cards.js     CSV / Google Sheet loader
 server/persist.js   crash-insurance snapshot
 client/src/         Host.jsx (TV), GM.jsx, Player.jsx (phones), Gem.jsx, theme.css
 test/smoke.js       full simulated game: npm run faceoff:smoke
+test/hub-api.js     Room options, seedPlayer and summary() without sockets
 test/stage.js       stage a live table for rehearsals and screenshots
 ```
 

@@ -4,14 +4,19 @@ Team Jeopardy for a living room. The TV shows the board, the game master (GM) ru
 and everyone buzzes in from their own phone. Ported from the F-Town Friendsgiving module and
 reskinned: Infinity Stones replace Daily Doubles.
 
-## Views
+Tonight it normally runs **inside the party hub** (`party/`): one server, one URL, players register once
+in the hub (name + character card) and the GM launches Jeopardy from there. The hub mounts the same TV,
+GM and phone views below and talks to the game over the `/jeopardy` Socket.IO namespace. It still runs
+**standalone** too (`npm run jeopardy:start`), exactly as before.
+
+## Views (standalone)
 
 | URL | Who | What |
 |---|---|---|
 | `/host` | TV | Board, clues, stone votes, scores, who holds each stone. Public info only. |
 | `/gm` | Game master | Sees answers and live vote counts, opens buzzers, judges, awards stones, fixes scores. |
 | `/` | Phones | Join with room code + name + character card, buzz, vote. |
-| `/api/roster` | Other apps | `{ code, players: [{ id, name, heroId }] }`, CORS open. Multiverse Face-Off imports tonight's logins from here. |
+| `/api/roster` | Phone hero picker | `{ code, players: [{ id, name, heroId }] }`, CORS open. Hides cards that are already claimed. |
 
 ## How a game runs
 
@@ -40,8 +45,7 @@ reskinned: Infinity Stones replace Daily Doubles.
    | Soul (orange) | A player you love on the other team takes two shots |
 
 5. When the board is cleared (or GM taps **End game now**), the TV shows the standings and every stone holder.
-   If `FACEOFF_URL` is set, every phone also gets a **Next game: Multiverse Face-Off →** button that
-   carries the same login over (`?code=…&pid=…&name=…&hero=…`).
+   In the hub, the GM goes back to the hub and launches the next game from there.
 
 ## The board
 
@@ -66,28 +70,67 @@ Before and After,200,Most likely to mess up installing IKEA furniture...,Room vo
 |---|---|---|
 | `PORT` | `3002` | |
 | `ROOM_CODE` | `DOOM` | |
-| `TITLE` | `Merry Doomsday` | Shown on the server log; the TV title mark is fixed |
+| `TITLE` | `Merry Doomsday` | Title mark on the TV, GM console and phones (last word in gold), and the server log |
 | `TEAMS` | `Avengers:#d0433b,X-Men:#e7b93c,Fantastic Four:#4a9fe8` | Teams that exist from the start. `TEAMS=` (empty) lets players create their own. |
 | `QUESTIONS_CSV` | `jeopardy/content/questions.csv` | |
 | `SHEET_CSV_URL` | (none) | Google Sheet CSV, tried before the file |
 | `DAILY_DOUBLES` | `0` | Classic Daily Doubles, if you want them too (never on a stone tile) |
 | `STATE_FILE` | `jeopardy/.data/state.json` | Players (with their hero), teams, scores and stones survive a server restart |
-| `FACEOFF_URL` | (none) | Base URL of Multiverse Face-Off (trailing slash optional). Turns on the phones' hand-off button |
-| `FACEOFF_CODE` | `FACE` | Face-Off room code passed in the hand-off link |
+
+## Inside the party hub
+
+The hub builds the room itself instead of `server/index.js`:
+
+```js
+import { Room } from './jeopardy/server/room.js'
+import { wire } from './jeopardy/server/sockets.js'
+const nsp = io.of('/jeopardy')
+const room = new Room(nsp, 'DOOM', opts) // restores the snapshot and seeds the teams
+wire(nsp, room)
+await room.loadQuestions()
+```
+
+`opts` (all optional; anything left out falls back to the env var / default above):
+
+| Option | Replaces | |
+|---|---|---|
+| `title` | `TITLE` | Title mark on every screen |
+| `teams` | `TEAMS` | `[{ name, color, icon }]`. `icon` is an image URL shown instead of the color dot (TV score strip and lobby, GM team rows, phone team picker and header, final standings). A team restored from the snapshot takes the configured color and icon. |
+| `sheetUrl` | `SHEET_CSV_URL` | `''` means no sheet (the env var is ignored) |
+| `questionsCsv` | `QUESTIONS_CSV` | |
+| `stateFile` | `STATE_FILE` | |
+| `dailyDoubles` | `DAILY_DOUBLES` | |
+
+What the hub calls:
+
+- `room.seedPlayer({ id, name, heroId })`: adds the player (offline until their phone connects) or updates
+  their name and card. A card puts them on its faction team, same rule as the phone login; no card means
+  they pick a team on their phone. Doesn't sync; call `room.sync()` after.
+- `room.removePlayer(id)`, `room.sync()`, `room.loadQuestions()`.
+- `room.summary()` → `{ status: 'not-started' | 'in-progress' | 'finished', headline, standings: [{ name, score }] }`.
+  Teams with players only, highest score first. `headline` is `'Avengers win with 1800'` (a tie:
+  `'Avengers & X-Men tie with 1800'`) once the game is over, else `null`.
+- `flush()` from `server/persist.js` on shutdown writes the pending snapshot.
+
+Phones: the hub saves the `doomsday-player` identity (`{ playerId, name, code, heroId }`) in localStorage
+before it shows `<Player />`, so the phone joins without the join screen.
 
 ## Files
 
 ```
-server/index.js      Express + Socket.IO, serves client/dist
-server/room.js       players (+ hero card), teams (seeded factions, hero auto-join), stones, actions, state sync
+server/index.js      standalone Express + Socket.IO (namespace /jeopardy), serves client/dist
+server/sockets.js    hello / action / disconnect handlers: wire(nsp, room), shared with the party hub
+server/room.js       players (+ hero card), teams (seeded factions, hero auto-join), stones, actions, state sync,
+                     the hub API (seedPlayer, summary)
 server/game.js       Jeopardy engine: clue → buzz → judge, and the stone vote stage
 server/stones.js     the six stones, colors and Civil War powers
 server/questions.js  CSV / Google Sheet loader
 server/persist.js    crash-insurance snapshot
 client/src/          Host.jsx (TV), GM.jsx, Player.jsx (phones), theme.css
-../shared/           hero cards (heroes.js) and the phone HeroPicker, shared with Face-Off
+../shared/           hero cards (heroes.js) and the phone HeroPicker, shared with Face-Off and the hub
 client/public/photos original holiday illustrations shown on the TV; drop in more images any time
 test/smoke.js        hero login checks + full simulated game: npm run jeopardy:smoke
+test/hub-api.js      Room options, seedPlayer, removePlayer, summary(): node jeopardy/test/hub-api.js
 ```
 
 The answer to the active clue is never sent to the TV or phones before the reveal, and vote counts

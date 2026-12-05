@@ -1,14 +1,29 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { heroById, FACTIONS } from '../../../shared/heroes.js'
 
 // Shared UI bits, copied from jeopardy/client/src/components.jsx (snow, toasts, two-tap buttons).
 
-export function TitleMark({ stacked = true, as: Tag = 'h1', className = '' }) {
+/** The title. `title` (from state) splits as: all words but the last, then the last word. */
+export function TitleMark({ title, stacked = true, as: Tag = 'h1', className = '' }) {
+  const words = String(title || '').trim().split(/\s+/).filter(Boolean)
+  const [first, last] = words.length ? [words.slice(0, -1).join(' '), words.at(-1)] : ['Multiverse', 'Face-Off']
   return (
-    <Tag className={`title-mark ${className}`} aria-label="Multiverse Face-Off">
-      {stacked ? <>Multiverse<span className="line2">Face-Off</span></> : <>Multiverse <span className="accent">Face-Off</span></>}
+    <Tag className={`title-mark ${className}`} aria-label={words.length ? words.join(' ') : 'Multiverse Face-Off'}>
+      {stacked ? <>{first}<span className="line2">{last}</span></> : <>{first}{first && ' '}<span className="accent">{last}</span></>}
     </Tag>
   )
 }
+
+/** A hero's faction as configured in state.teams: { name, color, icon }, or null for no card. */
+export function factionOf(teams, heroId) {
+  const h = heroById(heroId)
+  if (!h) return null
+  const t = (teams || []).find(x => x.name === h.faction)
+  return { name: h.faction, color: t?.color || FACTIONS[h.faction] || null, icon: t?.icon || null }
+}
+
+/** The faction's icon, if the hub configured one. */
+export const TeamIcon = ({ team }) => (team?.icon ? <img className="team-icon fo-team-icon" src={team.icon} alt="" /> : null)
 
 const LEAF_GLYPHS = ['❄', '✦', '❅', '·', '❆']
 

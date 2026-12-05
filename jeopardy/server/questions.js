@@ -169,17 +169,18 @@ async function fetchSheet(url) {
   return text
 }
 
-export function questionsFile() {
-  return path.resolve(REPO_ROOT, process.env.QUESTIONS_CSV || path.join('jeopardy', 'content', 'questions.csv'))
+export function questionsFile(csv) {
+  return path.resolve(REPO_ROOT, csv || process.env.QUESTIONS_CSV || path.join('jeopardy', 'content', 'questions.csv'))
 }
 
 /**
- * Load the board: SHEET_CSV_URL first (if set), else / on failure the QUESTIONS_CSV file.
+ * Load the board: the sheet first (if set), else / on failure the CSV file.
+ * sheetUrl / questionsCsv default to SHEET_CSV_URL / QUESTIONS_CSV; sheetUrl '' means no sheet.
  * Returns { categories, source: 'sheet' | 'file', error: string | null }. Never throws.
  */
-export async function loadQuestions() {
+export async function loadQuestions({ sheetUrl, questionsCsv } = {}) {
   const notes = []
-  const url = (process.env.SHEET_CSV_URL || '').trim()
+  const url = String(sheetUrl ?? process.env.SHEET_CSV_URL ?? '').trim()
   if (url) {
     try {
       const { categories, warnings } = parseQuestions(await fetchSheet(url))
@@ -192,7 +193,7 @@ export async function loadQuestions() {
       notes.push(`Couldn't load the Google Sheet (${why}) — using the file instead.`)
     }
   }
-  const file = questionsFile()
+  const file = questionsFile(questionsCsv)
   try {
     const { categories, warnings } = parseQuestions(fs.readFileSync(file, 'utf8'))
     const all = [...notes, ...warnings]

@@ -1,0 +1,102 @@
+/* Party hub: lobby, registration and the GM launcher. Built on the Jeopardy theme tokens. */
+
+.team-icon { width: 1.3em; height: 1.3em; object-fit: contain; border-radius: 4px; flex: none; vertical-align: middle; }
+.party-loading { min-height: 100dvh; display: grid; place-items: center; color: var(--cream-dim); }
+
+/* ---------- TV lobby ---------- */
+.party-host { grid-template-rows: 1fr; overflow: hidden; height: 100vh; height: 100dvh; }
+.party-lobby {
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.6fr);
+  gap: 3vw;
+  align-items: center;
+  min-height: 0;
+  padding-top: 2vh;
+}
+.party-left { container-type: inline-size; min-width: 0; }
+.party-left .title-mark { font-size: min(5em, 14cqi); }
+.party-left .lobby-join { margin-top: 3vh; }
+.party-h { font-size: 1.3em; color: var(--gold); margin: 3.5vh 0 1vh; }
+.party-right { min-width: 0; display: flex; flex-direction: column; gap: 1.6vh; max-height: 100%; }
+.party-count { color: var(--cream-dim); font-size: 1.05em; }
+.party-teams { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1vw; align-content: start; }
+.party-teams.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.party-team { container-type: inline-size; min-width: 0; }
+.party-team h3 { display: flex; flex-direction: column; align-items: flex-start; gap: .2em; font-size: min(1.4em, 11.5cqi); white-space: nowrap; overflow-wrap: normal; word-break: normal; }
+.party-team h3 .team-icon { width: 1.5em; height: 1.5em; }
+.party-team li { font-size: .92em; font-weight: 700; line-height: 1.35; }
+.party-team .hero-tag { display: block; margin: 0 0 .25em; font-size: .78em; }
+.party-empty { font-weight: 400; }
+
+/* tonight's games */
+.tonight { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5em; }
+.tonight-game { display: flex; align-items: center; gap: .7em; }
+.tonight-n {
+  flex: none; width: 1.8em; height: 1.8em; border-radius: 50%; display: grid; place-items: center;
+  font-family: var(--display); background: var(--bark-2); box-shadow: inset 0 0 0 2px var(--line); color: var(--gold);
+}
+.tonight-body { display: flex; flex-direction: column; min-width: 0; }
+.tonight-title { font-family: var(--display); text-transform: uppercase; font-size: 1.15em; line-height: 1.1; }
+.tonight-status { color: var(--cream-dim); font-size: .85em; }
+.tonight-game.finished .tonight-n { background: var(--sage); color: #08200f; box-shadow: none; }
+.tonight-game.finished .tonight-status { color: var(--sage-bright); font-weight: 700; }
+.tonight-game.on .tonight-n { background: var(--pumpkin); color: var(--cream); box-shadow: none; }
+.tonight.compact .tonight-title { font-size: 1.05rem; }
+
+/* "Up next" splash */
+.party-splash {
+  position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; text-align: center;
+  background: radial-gradient(80% 60% at 50% 45%, rgba(214, 173, 76, .22), transparent 70%), var(--espresso);
+  padding: 6vw;
+}
+.party-splash .mono { color: var(--gold); font-size: clamp(14px, 2vw, 34px); }
+.party-splash-title {
+  font-family: var(--display); text-transform: uppercase; line-height: .95;
+  font-size: clamp(48px, 11vw, 220px); color: var(--cream);
+  text-shadow: 0 .06em 0 var(--pumpkin-deep);
+  text-wrap: balance;
+}
+.party-nobreak { white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .party-splash-inner { animation: party-slam .55s cubic-bezier(.2, 1.4, .4, 1) both; }
+}
+@keyframes party-slam { from { transform: scale(1.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* ---------- phones ---------- */
+.party-wait { min-height: 60dvh; display: grid; place-items: center; }
+.party-register .title-mark { font-size: 2.6rem; }
+.party-register .lbl { margin-bottom: 0; }
+.party-code-field { font-family: var(--display); letter-spacing: .2em; font-size: 1.5rem; text-transform: uppercase; }
+.party-you { border-left: 6px solid var(--team); }
+.party-you-name { font-family: var(--display); text-transform: uppercase; font-size: 1.8rem; line-height: 1.05; }
+.party-you-team { display: flex; align-items: center; gap: 8px; font-weight: 800; color: var(--team); }
+.party-you-team .team-icon { width: 1.6em; height: 1.6em; }
+.party-next { display: flex; flex-direction: column; gap: 14px; }
+.party-next-line { font-weight: 700; font-size: 1.1rem; }
+.party-edit { margin-top: 4px; }
+
+/* ---------- GM ---------- */
+.party-gm-wrap { min-height: 100dvh; }
+.party-gmbar {
+  position: sticky; top: 0; z-index: 40;
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 10px 16px;
+  background: rgba(11, 23, 18, .94); backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--line);
+}
+.party-gmbar-now { font-weight: 800; }
+.party-gmbar-now .mono { color: var(--gold); font-size: .75rem; margin-right: 6px; }
+.party-gmbar-conn { color: var(--cranberry-bright); font-weight: 800; }
+.party-warn { border-color: var(--cranberry-bright); }
+.party-warn ul { margin: 6px 0 0; padding-left: 20px; }
+.party-guests { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.party-guest { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.party-guest .btn { flex: none; }
+.party-guest-name { font-weight: 800; }
+.party-guest-card { font-size: .9rem; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.party-team-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.party-team-pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px;
+  background: var(--bark); box-shadow: inset 0 0 0 2px var(--team); font-weight: 700;
+}
+.party-hint { font-size: .9rem; }

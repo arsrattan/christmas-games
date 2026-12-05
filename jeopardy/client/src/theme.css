@@ -608,5 +608,15 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
   .lights, .stone-screen .gem { animation: none; }
 }
 
-/* hand-off link to the next app on the phone end screen */
-a.btn.next-game { display: block; text-decoration: none; text-align: center; margin-top: 8px; }
+/* team icon (from the party config) in place of the color dot */
+.team-icon { width: 1.3em; height: 1.3em; object-fit: contain; border-radius: 4px; flex: none; vertical-align: middle; }
+
+/* ---------- fit 15 players on a 1080p TV: no scrolling ---------- */
+/* The TV is exactly one screen tall; the board rows and the lobby photo give up space first. */
+.host { height: 100vh; height: 100dvh; }
+.board-cat { min-height: 0; }
+.board-cell { min-height: 0; }
+.lobby > :last-child { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+.lobby .team-grid { flex: none; }
+.lobby-photo { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.lobby-photo img { height: 100%; max-height: 34vh; }

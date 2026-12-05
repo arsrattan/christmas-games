@@ -18,7 +18,7 @@ export default function GM() {
     <div className="gm fo-gm">
       {!connected && <div className="conn-pill">Reconnecting…</div>}
       <header className="gm-head">
-        <TitleMark stacked={false} as="h1" />
+        <TitleMark title={state.title} stacked={false} as="h1" />
         <span className="tag">GM, room {state.code}</span>
       </header>
 
@@ -53,29 +53,12 @@ function Lobby({ state, act }) {
           {n < 2 ? 'Need 2+ players' : `Start game (${n} players)`}
         </button>
       </div>
-      <RosterPanel state={state} act={act} />
       <div className="panel stack">
         <h2>Cards</h2>
         <p><b>{c.count ?? 0}</b> categories + <b>{c.wilds}</b> wilds, from <b>{c.source === 'sheet' ? 'the Google Sheet' : 'the CSV file'}</b>.</p>
         {c.error && <p className="err">{c.error}</p>}
         <div className="row"><button className="btn ghost small" onClick={() => act('reload-cards')}>Reload cards</button></div>
       </div>
-    </div>
-  )
-}
-
-function RosterPanel({ state, act }) {
-  const r = state.roster || {}
-  if (!r.enabled) {
-    return <div className="panel"><h2>Tonight's roster</h2><p className="muted">Not linked to Jeopardy (set <code>ROSTER_URL</code>), so phones type a name and pick their card here.</p></div>
-  }
-  const ago = r.updatedAt ? Math.max(0, Math.round((Date.now() - r.updatedAt) / 1000)) : null
-  return (
-    <div className="panel stack">
-      <h2>Tonight's roster</h2>
-      <p><b>{r.count}</b> people from Jeopardy{ago != null && <span className="muted"> (checked {ago}s ago)</span>}. They join with one tap on their name.</p>
-      {r.error && <p className="err">{r.error}</p>}
-      <div className="row"><button className="btn ghost small" onClick={() => act('refresh-roster')}>Refresh roster</button></div>
     </div>
   )
 }

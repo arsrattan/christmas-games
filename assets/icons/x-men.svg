@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Placeholder team icon (original art): a double helix in a ring. Swap in your own image. -->
+  <circle cx="32" cy="32" r="28" fill="#1d1606" stroke="#e7b93c" stroke-width="4"/>
+  <path d="M22 12c0 14 20 14 20 20s-20 6-20 20M42 12c0 14-20 14-20 20s20 6 20 20" fill="none" stroke="#e7b93c" stroke-width="4" stroke-linecap="round"/>
+  <path d="M25 19h14M25 45h14M28 32h8" stroke="#f1ebda" stroke-width="3" stroke-linecap="round"/>
+</svg>

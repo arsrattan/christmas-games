@@ -3,12 +3,22 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 /** Inline style that hands a team color to CSS as --team. */
 export const teamStyle = color => (color ? { '--team': color } : undefined)
 
-export function TitleMark({ stacked = true, as: Tag = 'h1', className = '' }) {
+/** The title: all words but the last, then the last word (line 2 when stacked, gold accent otherwise). */
+export function TitleMark({ title, stacked = true, as: Tag = 'h1', className = '' }) {
+  const words = String(title || 'Merry Doomsday').trim().split(/\s+/)
+  const last = words.pop()
+  const head = words.join(' ')
   return (
-    <Tag className={`title-mark ${className}`} aria-label="Merry Doomsday">
-      {stacked ? <>Merry<span className="line2">Doomsday</span></> : <>Merry <span className="accent">Doomsday</span></>}
+    <Tag className={`title-mark ${className}`} aria-label={words.concat(last).join(' ')}>
+      {stacked ? <>{head}<span className="line2">{last}</span></> : <>{head}{head && ' '}<span className="accent">{last}</span></>}
     </Tag>
   )
+}
+
+/** A team's icon if it has one, else `fallback` (today's dot / swatch, or nothing). */
+export function TeamMark({ team, fallback = null }) {
+  if (team?.icon) return <img className="team-icon" src={team.icon} alt="" />
+  return fallback
 }
 
 const LEAF_GLYPHS = ['❄', '✦', '❅', '·', '❆']
@@ -76,7 +86,7 @@ export function ScoreStrip({ teams, game }) {
         const picker = game && game.pickingTeamId === t.id
         return (
           <span key={t.id} className={`chip${picker ? ' picker' : ''}${locked.has(t.id) ? ' locked' : ''}`} style={teamStyle(t.color)}>
-            <span className="dot" />
+            <TeamMark team={t} fallback={<span className="dot" />} />
             {t.name}
             <span className="pts">{t.score}</span>
           </span>

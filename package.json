@@ -4,7 +4,16 @@
   "private": true,
   "type": "module",
   "description": "Avengers: Merry Doomsday — Christmas party games and printables",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
+    "dev": "concurrently -k \"node party/server/index.js\" \"vite party/client\"",
+    "build": "vite build party/client",
+    "start": "node party/server/index.js",
+    "smoke": "npm run heroes:check && npm run jeopardy:smoke && npm run jeopardy:hub-test && npm run faceoff:smoke && npm run faceoff:hub-test && npm run party:smoke",
+    "party:smoke": "node party/test/smoke.js",
+    "config:check": "node party/server/config.js",
     "jeopardy:dev": "concurrently -k \"node jeopardy/server/index.js\" \"vite jeopardy/client\"",
     "jeopardy:build": "vite build jeopardy/client",
     "jeopardy:start": "node jeopardy/server/index.js",
@@ -14,12 +23,13 @@
     "faceoff:start": "node faceoff/server/index.js",
     "faceoff:smoke": "node faceoff/test/smoke.js",
     "heroes:check": "node shared/check-heroes.js",
-    "build": "npm run jeopardy:build",
-    "start": "npm run jeopardy:start"
+    "jeopardy:hub-test": "node jeopardy/test/hub-api.js",
+    "faceoff:hub-test": "node faceoff/test/hub-api.js"
   },
   "dependencies": {
     "express": "^4.19.2",
-    "socket.io": "^4.7.5"
+    "socket.io": "^4.7.5",
+    "yaml": "^2.6.1"
   },
   "devDependencies": {
     "@fontsource/anton": "^5.1.0",

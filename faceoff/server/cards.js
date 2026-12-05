@@ -92,17 +92,18 @@ async function fetchSheet(url) {
   return text
 }
 
-export function cardsFile() {
-  return path.resolve(REPO_ROOT, process.env.CARDS_CSV || path.join('faceoff', 'content', 'cards.csv'))
+export function cardsFile(csv = process.env.CARDS_CSV) {
+  return path.resolve(REPO_ROOT, csv || path.join('faceoff', 'content', 'cards.csv'))
 }
 
 /**
- * SHEET_CSV_URL first (if set), else / on failure the CARDS_CSV file.
+ * The sheet first (if set), else / on failure the CSV file. Defaults: SHEET_CSV_URL, CARDS_CSV.
+ * An explicit sheetUrl '' means "no sheet". Relative cardsCsv paths resolve from the repo root.
  * Returns { cards, source: 'sheet' | 'file', error: string | null }. Never throws.
  */
-export async function loadCards() {
+export async function loadCards({ sheetUrl = process.env.SHEET_CSV_URL, cardsCsv = process.env.CARDS_CSV } = {}) {
   const notes = []
-  const url = (process.env.SHEET_CSV_URL || '').trim()
+  const url = (sheetUrl || '').trim()
   if (url) {
     try {
       const { cards, warnings } = parseCards(await fetchSheet(url))
@@ -113,7 +114,7 @@ export async function loadCards() {
       notes.push(`Couldn't load the Google Sheet (${why}), using the file instead.`)
     }
   }
-  const file = cardsFile()
+  const file = cardsFile(cardsCsv)
   try {
     const { cards, warnings } = parseCards(fs.readFileSync(file, 'utf8'))
     const all = [...notes, ...warnings]

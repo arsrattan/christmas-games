@@ -1,11 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
-import { Leaves, TitleMark } from './components.jsx'
+import { Leaves, TitleMark, factionOf, TeamIcon } from './components.jsx'
 import { Gem, WildPair, GEMS } from './Gem.jsx'
-import { heroById, FACTIONS } from '../../../shared/heroes.js'
+import { heroById } from '../../../shared/heroes.js'
 
-const factionColor = heroId => { const h = heroById(heroId); return h ? FACTIONS[h.faction] : null }
+/** "Spider-Man" in faction color, with the faction icon if there is one. */
+function HeroTag({ teams, heroId, className = 'fo-hero-tag', lead = '', as: Tag = 'span' }) {
+  const h = heroById(heroId)
+  if (!h) return null
+  const t = factionOf(teams, heroId)
+  return <Tag className={className} style={{ color: t?.color || undefined }}>{lead}<TeamIcon team={t} />{h.name}</Tag>
+}
 
 /** TV view: public info only. */
 export default function Host() {
@@ -29,7 +35,7 @@ export default function Host() {
       <Leaves count={phase === 'end' ? 36 : 12} burst={phase === 'end'} />
       {!connected && <div className="conn-pill">Reconnecting…</div>}
       <header className="host-top layer">
-        {phase !== 'lobby' && <TitleMark stacked={false} />}
+        {phase !== 'lobby' && <TitleMark title={state.title} stacked={false} />}
         <div className="host-code">
           {phase !== 'lobby' && <>Join at {joinUrl()} with code <b>{state.code}</b></>}
         </div>
@@ -42,7 +48,7 @@ export default function Host() {
         {phase === 'game' && g && <Table state={state} />}
         {phase === 'end' && <End state={state} />}
       </main>
-      {phase === 'game' && g?.faceoff && <FaceoffSplash key={g.faceoff.id} f={g.faceoff} wild={g.wild} />}
+      {phase === 'game' && g?.faceoff && <FaceoffSplash key={g.faceoff.id} f={g.faceoff} wild={g.wild} teams={state.teams} />}
       {phase === 'game' && g?.paused && <div className="fo-paused layer">Paused</div>}
     </div>
   )
@@ -79,7 +85,7 @@ function Lobby({ state }) {
   return (
     <div className="lobby">
       <div>
-        <TitleMark />
+        <TitleMark title={state.title} />
         <div className="lobby-join">
           <p className="muted">Grab your phone and go to</p>
           <p className="url">{joinUrl()}</p>
@@ -97,7 +103,7 @@ function Lobby({ state }) {
             <ol className="fo-lobby-players">
               {state.players.map(p => (
                 <li key={p.id} className={p.connected ? '' : 'offline'}>
-                  {p.name}{heroById(p.heroId) && <span className="fo-hero-tag" style={{ color: factionColor(p.heroId) }}> {heroById(p.heroId).name}</span>}
+                  {p.name}<HeroTag teams={state.teams} heroId={p.heroId} lead=" " />
                 </li>
               ))}
             </ol>
@@ -159,19 +165,21 @@ function Table({ state }) {
       </div>
       <div className="fo-grid" style={{ '--cols': cols, '--rows': rows }}>
         {g.seats.map(s => (
-          <SeatCard key={s.id} s={s} turn={s.id === g.turnPlayerId} hot={inFaceoff.has(s.id)} leader={s.score > 0 && s.score === leader} flipN={g.lastFlip?.playerId === s.id ? g.lastFlip.n : 0} />
+          <SeatCard key={s.id} s={s} team={factionOf(state.teams, s.heroId)} turn={s.id === g.turnPlayerId} hot={inFaceoff.has(s.id)} leader={s.score > 0 && s.score === leader} flipN={g.lastFlip?.playerId === s.id ? g.lastFlip.n : 0} />
         ))}
       </div>
     </div>
   )
 }
 
-function SeatCard({ s, turn, hot, leader, flipN }) {
+function SeatCard({ s, team, turn, hot, leader, flipN }) {
   return (
     <div className={`fo-seat${turn ? ' turn' : ''}${hot ? ' hot' : ''}${s.connected ? '' : ' offline'}`} style={s.showing ? { '--gem-c': GEMS[s.showing.symbol].color } : undefined}>
       <div className="fo-seat-in" key={`${s.showing?.id ?? 'none'}-${flipN}`}>
         <div className="fo-seat-head">
-          {factionColor(s.heroId) && <span className="fo-fdot" style={{ background: factionColor(s.heroId) }} title={heroById(s.heroId).name} />}
+          {team?.icon
+            ? <span title={heroById(s.heroId).name} style={{ display: 'contents' }}><TeamIcon team={team} /></span>
+            : team?.color && <span className="fo-fdot" style={{ background: team.color }} title={heroById(s.heroId).name} />}
           <span className="fo-name">{s.name}{leader && <span className="fo-crown" title="Leading"> ★</span>}</span>
           <span className="fo-won" title="Cards won">{s.score}</span>
         </div>
@@ -208,7 +216,7 @@ function LastResult({ g }) {
   return <div className="fo-result show" key={key}>{text}</div>
 }
 
-function FaceoffSplash({ f, wild }) {
+function FaceoffSplash({ f, wild, teams }) {
   const cascade = f.chain > 1
   return (
     <div className={`fo-splash layer${cascade ? ' cascade' : ''}`} role="alert" style={{ '--chain': Math.min(f.chain, 6) }}>
@@ -217,20 +225,20 @@ function FaceoffSplash({ f, wild }) {
       </div>
       {wild && f.a.symbol !== f.b.symbol && <div className="fo-splash-wild mono">wild match</div>}
       <div className="fo-duel">
-        <Side side={f.a} />
+        <Side side={f.a} teams={teams} />
         <div className="fo-vs">vs</div>
-        <Side side={f.b} />
+        <Side side={f.b} teams={teams} />
       </div>
       <p className="fo-splash-hint">First to shout a valid answer wins. GM decides.</p>
     </div>
   )
 }
 
-function Side({ side }) {
+function Side({ side, teams }) {
   return (
     <div className="fo-side">
       <div className="fo-side-name">{side.name}</div>
-      {heroById(side.heroId) && <div className="fo-side-hero" style={{ color: factionColor(side.heroId) }}>{heroById(side.heroId).name}</div>}
+      <HeroTag teams={teams} heroId={side.heroId} className="fo-side-hero" as="div" />
       <Gem symbol={side.symbol} size="3.2em" className="fo-side-gem" />
       <div className="fo-must">must name</div>
       <div className="fo-must-cat">{side.mustName}</div>
@@ -251,7 +259,7 @@ function End({ state }) {
         {st.map((s, i) => (
           <li key={s.id}>
             <span className="place">{st.findIndex(x => x.score === s.score) + 1}</span>
-            {s.name}{heroById(s.heroId) && <span className="fo-hero-tag" style={{ color: factionColor(s.heroId) }}>{heroById(s.heroId).name}</span>}
+            {s.name}<HeroTag teams={state.teams} heroId={s.heroId} />
             <span className="pts">{s.score}</span>
           </li>
         ))}
