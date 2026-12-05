@@ -9,6 +9,10 @@
     "jeopardy:build": "vite build jeopardy/client",
     "jeopardy:start": "node jeopardy/server/index.js",
     "jeopardy:smoke": "node jeopardy/test/smoke.js",
+    "faceoff:dev": "concurrently -k \"node faceoff/server/index.js\" \"vite faceoff/client\"",
+    "faceoff:build": "vite build faceoff/client",
+    "faceoff:start": "node faceoff/server/index.js",
+    "faceoff:smoke": "node faceoff/test/smoke.js",
     "build": "npm run jeopardy:build",
     "start": "npm run jeopardy:start"
   },
