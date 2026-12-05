@@ -11,7 +11,7 @@ CHARS = [
     ("Iron Man", "Tony Stark", "Avengers", "Democrat", "The Snap", "After the final turn, swap your gift with anyone's, even a frozen one."),
     ("Spider-Man", "Peter Parker", "Avengers", "Democrat", "Web-Sling", "Steal twice in one turn. Keep the gift you like better; the other goes back to its owner."),
     ("Captain America", "Steve Rogers", "Avengers", "Republican", "Shield", "Block one steal of your gift. The thief has to pick a different move."),
-    ("Thor", "Odinson", "Avengers", "Floater", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
+    ("Thor", "Odinson", "Avengers", "Republican", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
     ("Hulk", "Bruce Banner", "Avengers", "Republican", "Smash", "Unwrap two gifts at once and keep one. The other goes back to the pile, opened."),
     ("Wolverine", "Logan", "X-Men", "Republican", "Healing Factor", "Steal your gift right back, ignoring the no-steal-back rule."),
     ("Mr. Fantastic", "Reed Richards", "Fantastic Four", "Democrat", "Elastic Reach", "Steal a frozen gift."),
@@ -19,7 +19,7 @@ CHARS = [
     ("Phoenix", "Jean Grey", "X-Men", "Democrat", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included. It's untouchable for the rest of the game, even by the Snap."),
     ("Cyclops", "Scott Summers", "X-Men", "Republican", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
     ("The Thing", "Ben Grimm", "Fantastic Four", "Republican", "Clobberin' Time", "Make one steal that no power can block, dodge, or undo."),
-    ("Gambit", "Remy LeBeau", "X-Men", "Floater", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
+    ("Gambit", "Remy LeBeau", "X-Men", "Democrat", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
     ("Human Torch", "Johnny Storm", "Fantastic Four", "Republican", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
     ("Invisible Woman", "Sue Storm", "Fantastic Four", "Democrat", "Vanish", "Your gift can't be stolen for the next 3 turns."),
     ("Sentry", "Bob Reynolds", "Thunderbolts", "Floater", "The Void", "Erase any opened gift from its owner, who must open a new one. The erased gift sits in the center; the next player may take it instead of opening."),
@@ -326,16 +326,31 @@ CW_STONES = [
 ]
 
 
-def gem_svg(color, size=64):
-    return (f'<svg width="{size}" height="{size}" viewBox="0 0 40 40"><polygon points="20,2 36,14 30,36 10,36 4,14" '
-            f'fill="{color}" stroke="#f1ebda" stroke-opacity=".5" stroke-width="1.2"/>'
-            f'<polygon points="20,2 26,14 20,36 14,14" fill="#fff" opacity=".25"/>'
-            f'<line x1="4" y1="14" x2="36" y2="14" stroke="#fff" stroke-opacity=".4"/></svg>')
+GEM_CUTS = {
+    # Plain gemstone cuts (not any film prop design): emerald, marquise, pear, round, hexagon, oval.
+    "Space": ("M8,4 H32 L38,10 V30 L32,36 H8 L2,30 V10 Z", "M12,9 H28 L33,14 V26 L28,31 H12 L7,26 V14 Z"),
+    "Mind": ("M20,1 C33,10 33,30 20,39 C7,30 7,10 20,1 Z", "M20,8 C27,14 27,26 20,32 C13,26 13,14 20,8 Z"),
+    "Reality": ("M20,2 C28,14 35,20 35,27 A15,15 0 0 1 5,27 C5,20 12,14 20,2 Z", "M20,12 C25,19 29,23 29,28 A9,9 0 0 1 11,28 C11,23 15,19 20,12 Z"),
+    "Power": ("M20,2 A18,18 0 1 1 19.9,2 Z", "M20,10 L29,16 L29,25 L20,31 L11,25 L11,16 Z"),
+    "Time": ("M20,2 L36,11 V29 L20,38 L4,29 V11 Z", "M20,10 L28,15 V25 L20,30 L12,25 V15 Z"),
+    "Soul": ("M20,2 A14,18 0 1 1 19.9,2 Z", "M20,9 A8,11 0 1 1 19.9,9 Z"),
+}
+
+
+def gem_svg(color, size=64, stone="Power"):
+    outer, inner = GEM_CUTS.get(stone, GEM_CUTS["Power"])
+    gid = f"g{stone}"
+    return (f'<svg width="{size}" height="{size}" viewBox="0 0 40 40"><defs><radialGradient id="{gid}" cx="35%" cy="30%" r="75%">'
+            f'<stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".4" stop-color="{color}"/>'
+            f'<stop offset="1" stop-color="{color}" stop-opacity=".6"/></radialGradient></defs>'
+            f'<path d="{outer}" fill="url(#{gid})" stroke="{color}" stroke-width="1.4"/>'
+            f'<path d="{inner}" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.1"/>'
+            f'<ellipse cx="14" cy="12" rx="4" ry="2.4" fill="#fff" opacity=".55" transform="rotate(-30 14 12)"/></svg>')
 
 
 def civil_war_poster_html():
     stones = "".join(
-        f"<div class='st'><div class='g'>{gem_svg(c, 52)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
+        f"<div class='st'><div class='g'>{gem_svg(c, 56, n)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
         for n, c, t in CW_STONES)
     return f"""<style>{BASE_CSS}
 html, body {{ width:1600px; height:2000px; }}
@@ -363,6 +378,10 @@ h1 span {{ color:var(--holly); display:block; }}
 .st {{ display:grid; grid-template-columns:52px 1fr; gap:16px; align-items:start; }}
 .st h4 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:30px; line-height:1; }}
 .st p {{ font-size:22px; line-height:1.34; margin-top:6px; }}
+.cup {{ display:flex; align-items:baseline; gap:22px; flex-wrap:wrap; border:3px solid var(--brass); padding:14px 24px; background:rgba(214,173,76,.08); }}
+.cup .mono {{ font-size:22px; color:var(--brass); }}
+.cup b {{ font-size:30px; color:var(--ink); }}
+.cup .sub {{ font-size:22px; color:var(--dim); }}
 .foot {{ margin-top:auto; font-size:22px; color:var(--dim); border-top:2px solid var(--edge); padding-top:18px; }}
 .lights {{ left:-50px; top:28px; }}
 .holly-a {{ right:20px; bottom:20px; transform:scale(1.4); transform-origin:bottom right; }}
@@ -395,11 +414,12 @@ h1 span {{ color:var(--holly); display:block; }}
    <div class="win"><b>You win</b> when the Democrats give up and surrender by bending over.</div>
   </div>
  </div>
+ <div class="cup"><span class="mono">Santa Cup</span><b>Winning side: +10 points for every player.</b><span class="sub">Losing side: +2 each for surviving the war.</span></div>
  <div class="h2 mono">Rules of engagement</div>
  <div class="rules">
   <div><b>Two balls a turn.</b> <span>Teammates rotate, so everyone shoots.</span></div>
   <div><b>One round.</b> <span>It runs long. Pace yourselves.</span></div>
-  <div><b>Floaters</b> <span>(Thor, Gambit) join whichever side is short.</span></div>
+  <div><b>Bring your card.</b> <span>It says which side you fight for.</span></div>
   <div><b>No re-racks</b> <span>except by the Space Stone.</span></div>
   <div><b>Stones:</b> <span>each one works once, any time, for its holder's original side.</span></div>
   <div><b>Call it out loud</b> <span>before you use a stone, or it didn't happen.</span></div>
