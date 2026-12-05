@@ -43,6 +43,9 @@ CORE_SET = ["Iron Man", "Spider-Man", "Captain America", "Thor",
             "The Thing", "Human Torch", "Mr. Fantastic"]
 EXTRA_SET = ["Invisible Woman", "Gambit"]
 
+# 24x36 posters: 2:3 layout, rendered at 200 dpi (4800 x 7200 px).
+POSTER_W, POSTER_H, POSTER_SCALE = 1440, 2160, 10 / 3
+
 FACTION = {"Avengers": "#C0392F", "Fantastic Four": "#5AA9E6", "X-Men": "#E7B93C"}
 e = html.escape
 
@@ -284,7 +287,7 @@ def poster_html():
     rows = "".join(f"<div class='st'><div class='n display'>{n}</div><div><h3>{h}</h3><p>{e(t)}</p></div></div>" for n, h, t in steps)
     side = "".join(f"<div class='m'><h4 class='mono'>{h}</h4><p>{e(t)}</p></div>" for h, t in more)
     return f"""<style>{BASE_CSS}
-html, body {{ width:1600px; height:2000px; }}
+html, body {{ width:{POSTER_W}px; height:{POSTER_H}px; }}
 .p {{ position:absolute; inset:60px; border:6px solid var(--holly); outline:2px solid var(--brass); outline-offset:-22px; padding:96px 90px 64px; z-index:2; display:flex; flex-direction:column; }}
 .kick {{ font-size:30px; color:var(--brass); display:flex; justify-content:space-between; }}
 h1 {{ font-size:160px; margin-top:16px; }}
@@ -353,7 +356,7 @@ def civil_war_poster_html():
         f"<div class='st'><div class='g'>{gem_svg(c, 56, n)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
         for n, c, t in CW_STONES)
     return f"""<style>{BASE_CSS}
-html, body {{ width:1600px; height:2000px; }}
+html, body {{ width:{POSTER_W}px; height:{POSTER_H}px; }}
 .p {{ position:absolute; inset:60px; border:6px solid var(--brass); outline:2px solid var(--holly); outline-offset:-22px;
   padding:90px 80px 52px; z-index:2; display:flex; flex-direction:column; gap:20px; }}
 .kick {{ font-size:28px; color:var(--brass); display:flex; justify-content:space-between; }}
@@ -445,7 +448,7 @@ def white_elephant_poster_html():
     ]
     rows = "".join(f"<div class='rl'><b>{h}</b><span>{e(t)}</span></div>" for h, t in rulings)
     return f"""<style>{BASE_CSS}
-html, body {{ width:1600px; height:2000px; }}
+html, body {{ width:{POSTER_W}px; height:{POSTER_H}px; }}
 .p {{ position:absolute; inset:60px; border:6px solid var(--holly); outline:2px solid var(--brass); outline-offset:-22px;
   padding:90px 80px 52px; z-index:2; display:flex; flex-direction:column; gap:20px; }}
 .kick {{ font-size:26px; color:var(--brass); display:flex; justify-content:space-between; }}
@@ -517,16 +520,15 @@ def main():
             pg.evaluate("document.fonts.ready.then(()=>1)")
             pg.wait_for_timeout(150)
             pg.screenshot(path=os.path.join(OUT, fn), type="jpeg", quality=95)
-        pp = b.new_page(viewport={"width": 1600, "height": 2000}, device_scale_factor=3)
-        pp.set_content(poster_html())
-        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
-        pp.screenshot(path=os.path.join(HERE, "Doom_Contracts_Poster_16x20.jpg"), type="jpeg", quality=92)
-        pp.set_content(civil_war_poster_html())
-        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
-        pp.screenshot(path=os.path.join(HERE, "Civil_War_Poster_16x20.jpg"), type="jpeg", quality=92)
-        pp.set_content(white_elephant_poster_html())
-        pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
-        pp.screenshot(path=os.path.join(HERE, "White_Elephant_Poster_16x20.jpg"), type="jpeg", quality=92)
+        pp = b.new_page(viewport={"width": POSTER_W, "height": POSTER_H}, device_scale_factor=POSTER_SCALE)
+        for name, make in [("Doom_Contracts", poster_html), ("Civil_War", civil_war_poster_html),
+                           ("White_Elephant", white_elephant_poster_html)]:
+            pp.set_content(make())
+            pp.evaluate("document.fonts.ready.then(()=>1)"); pp.wait_for_timeout(200)
+            over = pp.evaluate("(() => { const p = document.querySelector('.p'); return p.scrollHeight - p.clientHeight })()")
+            if over > 0:
+                print(f"WARNING: {name} poster overflows by {over}px")
+            pp.screenshot(path=os.path.join(HERE, f"{name}_Poster_24x36.jpg"), type="jpeg", quality=88)
         b.close()
     print(len(jobs), "prints")
 
