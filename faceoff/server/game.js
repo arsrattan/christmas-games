@@ -21,11 +21,14 @@ export class FaceoffGame {
    * @param {string[]} o.playerIds  seat order (join order)
    * @param {string|number} [o.seed]
    * @param {number} [o.wilds=6]
+   * @param {number} [o.deal=0]  categories dealt into this game's deck, picked at random from the
+   *   pool; 0 (or more than the pool) uses every card
    */
-  static create({ cards, playerIds, seed, wilds = 6 }) {
+  static create({ cards, playerIds, seed, wilds = 6, deal = 0 }) {
     const rng = makeRng(seed)
     const g = new FaceoffGame()
     g.cards = []
+    if (deal > 0 && deal < cards.length) cards = shuffle(cards.slice(), rng).slice(0, deal)
 
     // Category cards: fill blank symbols so every symbol appears about equally.
     const counts = Object.fromEntries(SYMBOLS.map(s => [s, 0]))

@@ -8,12 +8,15 @@ const NAME_MAX = 20
 const MIN_PLAYERS = 2
 const blank = v => v == null || v === ''
 const clampWilds = v => Math.max(0, Math.min(12, Math.floor(Number(v) || 0)))
+// categories dealt per game from the pool: 0 = all of them, otherwise at least 8
+const clampDeal = v => { const n = Math.floor(Number(v) || 0); return n <= 0 || /^all$/i.test(String(v).trim()) ? 0 : Math.max(8, n) }
 const cleanName = n => String(n || '').trim().replace(/\s+/g, ' ').slice(0, NAME_MAX)
 
 /**
  * The one room: players (seated in join order), the card list and the game.
  * `nsp` is the Socket.IO namespace (/faceoff). `opts` (all optional, for the party hub):
- * { title, teams: [{ name, color, icon }], sheetUrl, cardsCsv, stateFile, seed, wilds }.
+ * { title, teams: [{ name, color, icon }], sheetUrl, cardsCsv, stateFile, seed, wilds,
+ *   cardsPerGame (0 = the whole pool; default 100) }.
  * Without them it runs on the env vars, as standalone.
  */
 export class Room {
@@ -36,6 +39,7 @@ export class Room {
     this.cards = { cards: [], source: 'file', error: null }
     this.seed = !blank(opts.seed) ? String(opts.seed) : !blank(process.env.SEED) ? process.env.SEED : null
     this.wilds = !blank(opts.wilds) ? clampWilds(opts.wilds) : !blank(process.env.WILDS) ? clampWilds(process.env.WILDS) : 6
+    this.cardsPerGame = !blank(opts.cardsPerGame) ? clampDeal(opts.cardsPerGame) : !blank(process.env.CARDS_PER_GAME) ? clampDeal(process.env.CARDS_PER_GAME) : 100
     this.gamesStarted = 0
     this.rev = 0 // bumps on every sync; acks carry it so clients/tests know which state reflects their action
   }
@@ -155,7 +159,7 @@ export class Room {
     // SEED gives a repeatable deck; a second game in the same run gets a different (but still repeatable) shuffle.
     const seed = this.seed != null ? `${this.seed}${this.gamesStarted ? `-${this.gamesStarted}` : ''}` : null
     this.gamesStarted++
-    this.game = FaceoffGame.create({ cards: this.cards.cards, playerIds: ids, seed, wilds: this.wilds })
+    this.game = FaceoffGame.create({ cards: this.cards.cards, playerIds: ids, seed, wilds: this.wilds, deal: this.cardsPerGame })
     this.phase = 'game'
     return null
   }
@@ -257,6 +261,7 @@ export class Room {
       cards: {
         count: this.cards.cards.length,
         wilds: this.wilds,
+        perGame: this.cardsPerGame && this.cardsPerGame < this.cards.cards.length ? this.cardsPerGame : this.cards.cards.length,
         source: this.cards.source,
         error: this.cards.error ? 'Some cards had problems: see the GM console.' : null,
       },

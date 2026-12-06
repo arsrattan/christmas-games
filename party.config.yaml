@@ -28,6 +28,8 @@ games:
     enabled: true
     sheetCsvUrl: ""
     wilds: 6                      # wild cards in the deck (0–12)
+    cardsPerGame: 100             # categories dealt into each game, picked fresh from the full
+                                  # list every game; "all" uses every card (a much longer game)
 
 # Teams. These are the factions on the character cards, so guests land on their team
 # automatically when they pick their card. Keep the names matching the cards' factions

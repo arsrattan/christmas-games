@@ -18,7 +18,7 @@ const DEFAULTS = {
   roomCode: 'DOOM',
   games: {
     jeopardy: { title: 'MCU Jeopardy', enabled: true, sheetCsvUrl: '' },
-    faceoff: { title: 'Multiverse Face-Off', enabled: true, sheetCsvUrl: '', wilds: 6 },
+    faceoff: { title: 'Multiverse Face-Off', enabled: true, sheetCsvUrl: '', wilds: 6, cardsPerGame: 100 },
   },
   teams: [
     { name: 'Avengers', color: '#d0433b' },
@@ -43,6 +43,7 @@ export const ENV = {
   FACEOFF_ENABLED: 'games.faceoff.enabled',
   FACEOFF_SHEET_CSV_URL: 'games.faceoff.sheetCsvUrl',
   FACEOFF_WILDS: 'games.faceoff.wilds',
+  FACEOFF_CARDS_PER_GAME: 'games.faceoff.cardsPerGame',
   MUSIC_VOLUME: 'music.volume',
   MUSIC_LOBBY: 'music.lobby',
   MUSIC_JEOPARDY: 'music.jeopardy',
@@ -152,6 +153,10 @@ export function loadConfig(file = configFile(), env = process.env) {
       const w = g.wilds === undefined ? d.wilds : Number(g.wilds)
       out.wilds = Number.isInteger(w) && w >= 0 && w <= 12 ? w : d.wilds
       if (out.wilds !== w) warnings.push(`${where('games.faceoff.wilds')} should be a whole number 0–12; using ${d.wilds}.`)
+      const cpg = g.cardsPerGame
+      const n = cpg === undefined || cpg === "" ? d.cardsPerGame : /^all$/i.test(String(cpg).trim()) ? 0 : Number(cpg)
+      out.cardsPerGame = Number.isInteger(n) && (n === 0 || n >= 20) ? n : d.cardsPerGame
+      if (out.cardsPerGame !== n) warnings.push(`${where('games.faceoff.cardsPerGame')} should be "all" or a whole number of 20 or more; using ${d.cardsPerGame}.`)
     }
     return out
   })
@@ -240,7 +245,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`Config: ${path.relative(REPO_ROOT, c.file)}${c.envUsed.length ? `, overridden by env: ${c.envUsed.join(', ')}` : ''}`)
     console.log(`  title     ${c.title}`)
     console.log(`  roomCode  ${c.roomCode}`)
-    for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}`)
+    for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}${g.cardsPerGame != null ? `, ${g.cardsPerGame || 'all'} cards per game` : ''}`)
     for (const t of c.teams) console.log(`  team      ${t.name} ${t.color}${t.icon ? `  icon ${t.icon.split('?')[0]}` : ''}`)
     console.log(`  music     volume ${Math.round(c.music.volume * 100)}; ${MUSIC_SCENES.map(k => `${k}: ${describeTracks(c.music.scenes[k])}`).join('; ')}`)
     if (c.warnings.length) { console.log('Warnings:'); for (const w of c.warnings) console.log(`  - ${w}`) } else console.log('No problems found.')

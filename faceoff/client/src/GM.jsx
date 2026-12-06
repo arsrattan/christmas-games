@@ -55,7 +55,8 @@ function Lobby({ state, act }) {
       </div>
       <div className="panel stack">
         <h2>Cards</h2>
-        <p><b>{c.count ?? 0}</b> categories + <b>{c.wilds}</b> wilds, from <b>{c.source === 'sheet' ? 'the Google Sheet' : 'the CSV file'}</b>.</p>
+        <p><b>{c.count ?? 0}</b> categories from <b>{c.source === 'sheet' ? 'the Google Sheet' : 'the CSV file'}</b>.{' '}
+          {c.perGame < c.count ? <>Each game deals a fresh random <b>{c.perGame}</b>, plus <b>{c.wilds}</b> wilds.</> : <>All of them go in the deck, plus <b>{c.wilds}</b> wilds.</>}</p>
         {c.error && <p className="err">{c.error}</p>}
         <div className="row"><button className="btn ghost small" onClick={() => act('reload-cards')}>Reload cards</button></div>
       </div>

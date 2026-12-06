@@ -16,15 +16,21 @@ const teams = [
   { name: 'Avengers', color: '#d0433b', icon: '/icons/avengers.png' },
   { name: 'X-Men', color: '#e7b93c', icon: null },
 ]
-const room = new Room(nsp, 'HUB', { title: 'Merry Face-Off', teams, sheetUrl: '', cardsCsv: '', stateFile: STATE, seed: 3, wilds: 4 })
+const room = new Room(nsp, 'HUB', { title: 'Merry Face-Off', teams, sheetUrl: '', cardsCsv: '', stateFile: STATE, seed: 3, wilds: 4, cardsPerGame: 40 })
 await room.loadCards()
-if (room.cards.cards.length !== 96) fail(`expected 96 cards from the default file, got ${room.cards.cards.length}`)
+if (room.cards.cards.length < 300) fail(`expected 300+ cards from the default file, got ${room.cards.cards.length}`)
 
 // ---- opts ----
 let st = room.publicState()
 eq(st.teams, teams, 'state.teams')
 eq(st.title, 'Merry Face-Off', 'state.title')
 eq(st.cards.wilds, 4, 'wilds option')
+eq(st.cards.perGame, 40, 'cardsPerGame option')
+{
+  const all = new Room(nsp, 'X', { sheetUrl: '', cardsCsv: '', cardsPerGame: 'all' })
+  await all.loadCards()
+  eq(all.publicState().cards.perGame, all.cards.cards.length, "cardsPerGame 'all' deals the whole pool")
+}
 eq(new Room(nsp, 'X').publicState().teams.map(t => t.name), ['Avengers', 'X-Men', 'Fantastic Four'], 'default teams from the factions')
 
 // ---- seedPlayer before a game ----
@@ -51,7 +57,7 @@ room.seedPlayer({ id: 'd', name: 'Leena', heroId: 'gambit' })
 eq(room.game.seats.map(s => s.playerId), ['a', 'b', 'c', 'd'], 'late seed gets a seat at the end')
 room.seedPlayer({ id: 'd', name: 'Leena' })
 eq(room.game.seats.length, 4, 'seeding again does not add a second seat')
-eq(room.game.totalCards, 100, '96 categories + 4 wilds')
+eq(room.game.totalCards, 44, '40 dealt categories + 4 wilds')
 
 // ---- play it out on the engine ----
 const g = room.game
