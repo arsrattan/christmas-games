@@ -90,7 +90,7 @@ that setting in the file; leave it unset or empty and the file's value stands.
 | `FACEOFF_WILDS` | Wild cards in the Face-Off deck (0–12) |
 | `MUSIC_VOLUME` | Background music volume, 0–100 |
 | `MUSIC_LOBBY`, `MUSIC_JEOPARDY`, `MUSIC_FACEOFF` | `carols`, `heroic`, `off`, or comma-separated files in `music/` / `https://` URLs |
-| `MUSIC_DIR` | Where music files and Name That Tune clips live (default `music/`) |
+| `MUSIC_DIR` | Where music files and Jeopardy song clips live (default `music/`) |
 | `TEAM_1_NAME`, `TEAM_1_COLOR`, `TEAM_1_ICON` | Team 1 (file order: 1 Avengers, 2 X-Men, 3 Fantastic Four). Same for `TEAM_2_…`, `TEAM_3_…`; a higher number adds a team |
 
 - **On Railway:** service → **Variables** → **Raw Editor**, paste the lines you want from

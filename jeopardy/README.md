@@ -66,11 +66,12 @@ Before and After,200,Most likely to mess up installing IKEA furniture...,Room vo
 
 - `stone` is one of `Space, Mind, Reality, Power, Time, Soul`. Stone rows don't need an answer.
 - Up to 12 categories × 5 clues (100–500). The shipped board is 6 × 5 with one stone per category.
-- **Name That Tune:** add an `audio` column (also accepted: `song`, `clip`) with a clip for the
-  row: a file in the `music/` folder (`tunes/mariah.mp3`) or an `https://` URL. The TV plays it
-  when the clue opens, with the background music paused; the GM console has **Play from the top**
-  and **Stop**. Rows without a clip work as before: the GM plays the intro from a phone or speaker.
-  See `music/README.md` (the repo is public: don't commit songs you can't share).
+- **Finish the Carol** is lyric-based, so it needs no audio: the TV shows the opening of a
+  public-domain carol and the team finishes the line. Stick to public-domain songs if you write
+  more (modern songs' lyrics are copyrighted, and this repo is public).
+- **Song clips (optional):** an `audio` column (also accepted: `song`, `clip`) plays a clip on the
+  TV when the clue opens: a file in the `music/` folder or an `https://` URL. The GM console gets
+  **Play from the top** and **Stop**. See `music/README.md`.
 - Edit the file and tap **Reload questions** in the GM lobby, or point `SHEET_CSV_URL` at a Google
   Sheet with the same columns (File → Share → Publish to web → CSV) to edit from your phone.
 

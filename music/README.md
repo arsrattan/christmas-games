@@ -5,8 +5,8 @@ Audio files here are served at `/music/<file>`. Two things use them:
 - **Background music** on the TV: list files under `music:` in `party.config.yaml` (or the
   `MUSIC_LOBBY` / `MUSIC_JEOPARDY` / `MUSIC_FACEOFF` env vars). Without any files the TV plays the
   built-in tracks (`carols`, `heroic`), which are synthesized in the browser.
-- **Name That Tune** clips in Jeopardy: put the file name (e.g. `tunes/mariah.mp3`) in the
-  `audio` column of `jeopardy/content/questions.csv`. The TV plays it when the clue opens, and
+- **Song clips** in Jeopardy (optional; the shipped board doesn't use any): put the file name
+  (e.g. `tunes/intro.mp3`) in an `audio` column of `jeopardy/content/questions.csv`. The TV plays it when the clue opens, and
   the GM can replay or stop it.
 
 mp3, m4a, ogg, wav, webm and flac all work. Subfolders are fine.
