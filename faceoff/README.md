@@ -70,8 +70,9 @@ A Christmas movie,
 Something Doctor Doom would ban,star
 ```
 
-- 96 original categories ship with the game. `symbol` is optional: blanks are spread across the
-  8 gems as evenly as possible (round-robin over a shuffled deck). Symbol names also accept
+- 375 original categories ship with the game. Each game deals a random 100 of them (plus the
+  wilds), so back-to-back games feel different; `cardsPerGame` / `CARDS_PER_GAME` changes that.
+- `symbol` is optional: blanks are spread across the 8 gems as evenly as possible (round-robin over a shuffled deck). Symbol names also accept
   aliases such as `triangle`, `circle`, `pear`.
 - Set `SHEET_CSV_URL` to a Google Sheet with the same two columns to add group in-jokes from your
   phone (File → Share → Publish to web → CSV). Then tap **Reload cards** in the GM lobby. If the
@@ -91,6 +92,7 @@ options (from `party.config.yaml`); any option left out falls back to the env va
 | `SHEET_CSV_URL` | `sheetUrl` | (none) | Google Sheet CSV, tried before the file. `''` means no sheet |
 | `CARDS_CSV` | `cardsCsv` | `faceoff/content/cards.csv` | Relative paths are from the repo root |
 | `WILDS` | `wilds` | `6` | Wild cards per deck (0–12) |
+| `CARDS_PER_GAME` | `cardsPerGame` | `100` | Categories dealt into each game, picked at random from the whole list (fresh every game). `all` or `0` uses every card |
 | `SEED` | `seed` | (random) | Fixed shuffle, for rehearsals and the smoke test |
 | `STATE_FILE` | `stateFile` | `faceoff/.data/state.json` | Players and the whole game survive a restart; a restored game comes back **paused** |
 

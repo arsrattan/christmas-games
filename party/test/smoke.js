@@ -110,6 +110,10 @@ const noFile = check({ PARTY_CONFIG: path.join(TMP, 'none.yaml'), TEAM_1_ICON: '
 if (!noFile.stdout.includes('roomCode  ZZ') || !noFile.stdout.includes('Avengers #d0433b  icon https://example.com/a.png') || !noFile.stdout.includes('X-Men')) fail(`env without a file:\n${noFile.stdout}`)
 ok('env vars override the file (title, code, game names, on/off, team color/icon, extra team) and warn by var name')
 
+const dealAll = check({ FACEOFF_CARDS_PER_GAME: 'all' }), dealBad = check({ FACEOFF_CARDS_PER_GAME: '5' })
+if (!dealAll.stdout.includes('4 wilds, all cards per game') || !dealBad.stdout.includes('100 cards per game') || !dealBad.stdout.includes('FACEOFF_CARDS_PER_GAME should be "all" or a whole number of 20 or more')) fail(`cards per game config:\n${dealAll.stdout}\n${dealBad.stdout}`)
+ok('FACEOFF_CARDS_PER_GAME: "all" deals the whole pool; too few falls back to 100 with a warning')
+
 const musicCfg = check({ MUSIC_VOLUME: '55', MUSIC_LOBBY: 'off', MUSIC_JEOPARDY: 'jingle.mp3, nope.mp3', MUSIC_FACEOFF: 'https://example.com/a.mp3,heroic' })
 const musicWant = ['music     volume 55; lobby: off; jeopardy: jingle.mp3; faceoff: a.mp3, heroic', 'MUSIC_JEOPARDY: "nope.mp3" not found']
 const musicMiss = musicWant.filter(w => !musicCfg.stdout.includes(w))
@@ -241,8 +245,8 @@ a = await fgm.act('start-game', {})
 if (a?.error) fail(`faceoff start: ${a.error}`)
 await until('faceoff seats', () => fgm.state.game?.seats?.length === 6)
 if (fgm.state.game.seats.map(s => s.id).join() !== guests.map(g => g[0]).join()) fail(`seat order is not registration order: ${fgm.state.game.seats.map(s => s.name)}`)
-if (fgm.state.game.totalCards !== 96 + 4) fail(`wilds from config not used: ${fgm.state.game.totalCards} cards`)
-ok('Face-Off: launched, 6 phones joined, seats in registration order, 4 wilds from the config')
+if (fgm.state.game.totalCards !== 100 + 4) fail(`wilds / cards per game from config not used: ${fgm.state.game.totalCards} cards`)
+ok('Face-Off: launched, 6 phones joined, seats in registration order, 100 cards dealt + 4 wilds from the config')
 
 // late arrival during the game gets a hub login AND a seat
 const late = client('/', { role: 'player', register: true, code: 'XMAS', playerId: 'g7', name: 'Rhea', heroId: 'thor' })

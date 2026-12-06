@@ -45,7 +45,9 @@ process.env.SHEET_CSV_URL = ''
 process.env.CARDS_CSV = ''
 const { cards } = await loadCards()
 const CATEGORY_JSON = cards.map(c => JSON.stringify(c.category)) // exact JSON string literals
-if (cards.length !== 96) fail(`expected 96 cards in content/cards.csv, got ${cards.length}`)
+if (cards.length < 300) fail(`expected 300+ cards in content/cards.csv, got ${cards.length}`)
+if (new Set(cards.map(c => c.category.toLowerCase())).size !== cards.length) fail('content/cards.csv has duplicate categories')
+const DEAL = 100 // the default cards per game
 
 await startServer()
 
@@ -134,7 +136,8 @@ if (!(await phones[0].act('flip'))?.error) fail('flip allowed in the lobby')
 let r = await gm.act('start-game')
 if (r?.error) fail(`start: ${r.error}`)
 const g0 = gm.state.game
-if (g0.totalCards !== 102) fail(`expected 96 + 6 wilds = 102 cards, got ${g0.totalCards}`)
+if (g0.totalCards !== DEAL + 6) fail(`expected ${DEAL} dealt + 6 wilds = ${DEAL + 6} cards, got ${g0.totalCards}`)
+if (gm.state.cards.count !== cards.length || gm.state.cards.perGame !== DEAL) fail(`GM card counts: ${JSON.stringify(gm.state.cards)}`)
 if (g0.seats.map(s => s.name).join('|') !== names.join('|')) fail(`seats not in join order: ${g0.seats.map(s => s.name)}`)
 
 function conservation(where) {
@@ -259,9 +262,9 @@ if (maxChainSeen < 2) fail(`no cascade happened (max chain ${maxChainSeen}); try
 if (wildsSeen < 1) fail('no wild was flipped')
 if (fg.wildsSpent + (fg.wild ? 1 : 0) !== 6) fail('not all 6 wilds were played')
 if (!didUndo || !didSkip || !didRestart) fail(`coverage: undo ${didUndo} skip ${didSkip} restart ${didRestart}`)
-if (revealed.size > 96) fail('impossible')
-// any category never flipped must never have been sent (every card is flipped by the end, so all 96 appear)
-if (revealed.size !== 96) fail(`expected all 96 categories to have been revealed by the end, saw ${revealed.size}`)
+// any category never flipped must never have been sent: every dealt card is flipped by the end, so
+// exactly the dealt categories appear, and the rest of the pool never leaves the server
+if (revealed.size !== DEAL) fail(`expected the ${DEAL} dealt categories to have been revealed by the end, saw ${revealed.size}`)
 conservation('end')
 
 // Undo the very last result from the end screen, then redo it.
