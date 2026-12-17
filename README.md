@@ -38,7 +38,7 @@ Find `<laptop-ip>` with `ipconfig getifaddr en0` (Mac). To avoid wifi trouble en
    phone drops straight into it, already signed in and on their team. Run the game from the same
    GM page (its usual controls appear under the party bar).
 3. **Back to the lobby.** When it's over, tap **← Party lobby**. The lobby lists the result
-   ("Avengers win with 2400"). Later, tap **▶ Multiverse Face-Off** the same way.
+   ("Avengers win with 2400"). Later, tap **▶ Multi-Versal Anomia** the same way.
 
 Late arrivals sign in any time, even mid-game, and land in whatever's running. The GM lobby can fix a
 guest's card or remove them. Phones remember their sign-in, and the server saves everything to
@@ -55,7 +55,7 @@ title: "Avengers: Merry Doomsday"   # big on the TV lobby
 roomCode: DOOM                       # 2–8 letters or numbers
 games:
   jeopardy: { title: "MCU Jeopardy" }
-  faceoff:  { title: "Multiverse Face-Off", wilds: 6 }
+  faceoff:  { title: "Multi-Versal Anomia", wilds: 6 }
 teams:
   - name: Avengers
     color: "#d0433b"
@@ -134,13 +134,13 @@ Points are per player. In team games every member of the winning team scores. Hi
 |---|---|
 | MCU Jeopardy (factions) | 1st place team +10 each, 2nd +5, 3rd +2 |
 | Avengers: Civil War (sides) | Winning side +10 each, losing side +2 |
-| Multiverse Face-Off | Winner +5 |
+| Multi-Versal Anomia | Winner +5 |
 | Ornament Judging (room vote, no self-votes) | Winner +5 |
 | Assassin | +2 per kill, +5 if still alive at Ornament Judging |
 | Karaoke: Life of the Party award (room vote) | Best singer +10 |
 | White Elephant | No points; the gift is the prize |
 
-Ties: most Assassin kills, then the Multiverse Face-Off winner.
+Ties: most Assassin kills, then the Multi-Versal Anomia winner.
 
 ## Party order
 
@@ -149,6 +149,6 @@ Ties: most Assassin kills, then the Multiverse Face-Off winner.
 3. MCU Jeopardy (party app; guests sign in once at arrival with their name and character card): Infinity Stones won here are used in Civil War
 4. Avengers: Civil War
 5. White Elephant with Superpowers (powers are on the character cards)
-6. Multiverse Face-Off (party app; same sign-in)
+6. Multi-Versal Anomia (party app; same sign-in)
 7. Ornament Judging (Assassin ends here)
 8. Karaoke: Guardians of the Galaxy Edition, then the Life of the Party vote and the Santa Cup
