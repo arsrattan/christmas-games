@@ -24,7 +24,7 @@ games:
     enabled: true
     sheetCsvUrl: ""
   faceoff:
-    title: "Multiverse Face-Off"
+    title: "Multi-Versal Anomia"
     enabled: true
     sheetCsvUrl: ""
     wilds: 6                      # wild cards in the deck (0–12)
