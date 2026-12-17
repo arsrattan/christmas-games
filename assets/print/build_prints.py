@@ -8,20 +8,20 @@ FONTS = os.path.join(HERE, "fonts")
 
 # Popularity order, most to least.
 CHARS = [
-    ("Iron Man", "Tony Stark", "Avengers", "Democrat", "The Snap", "After the final turn, swap your gift with anyone's, even a frozen one."),
-    ("Spider-Man", "Peter Parker", "Avengers", "Democrat", "Web-Sling", "Steal twice in one turn. Keep the gift you like better; the other goes back to its owner."),
-    ("Captain America", "Steve Rogers", "Avengers", "Republican", "Shield", "Block one steal of your gift. The thief has to pick a different move."),
-    ("Thor", "Odinson", "Avengers", "Republican", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
-    ("Hulk", "Bruce Banner", "Avengers", "Republican", "Smash", "Unwrap two gifts at once and keep one. The other goes back to the pile, opened."),
-    ("Wolverine", "Logan", "X-Men", "Republican", "Healing Factor", "Steal your gift right back, ignoring the no-steal-back rule."),
-    ("Mr. Fantastic", "Reed Richards", "Fantastic Four", "Democrat", "Elastic Reach", "Steal a frozen gift."),
-    ("Professor X", "Charles Xavier", "X-Men", "Democrat", "Telepathy", "Peek inside any unopened gift before choosing."),
-    ("Phoenix", "Jean Grey", "X-Men", "Democrat", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included. It's untouchable for the rest of the game, even by the Snap."),
-    ("Cyclops", "Scott Summers", "X-Men", "Republican", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
-    ("The Thing", "Ben Grimm", "Fantastic Four", "Republican", "Clobberin' Time", "Make one steal that no power can block, dodge, or undo."),
-    ("Gambit", "Remy LeBeau", "X-Men", "Democrat", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
-    ("Human Torch", "Johnny Storm", "Fantastic Four", "Republican", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
-    ("Invisible Woman", "Sue Storm", "Fantastic Four", "Democrat", "Vanish", "Your gift can't be stolen for the next 3 turns."),
+    ("Iron Man", "Tony Stark", "Avengers", "Iron Man", "The Snap", "After the final turn, swap your gift with anyone's, even a frozen one."),
+    ("Spider-Man", "Peter Parker", "Avengers", "Iron Man", "Web-Sling", "Steal twice in one turn. Keep the gift you like better; the other goes back to its owner."),
+    ("Captain America", "Steve Rogers", "Avengers", "Cap", "Shield", "Block one steal of your gift. The thief has to pick a different move."),
+    ("Thor", "Odinson", "Avengers", "Cap", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
+    ("Hulk", "Bruce Banner", "Avengers", "Cap", "Smash", "Unwrap two gifts at once and keep one. The other goes back to the pile, opened."),
+    ("Wolverine", "Logan", "X-Men", "Cap", "Healing Factor", "Steal your gift right back, ignoring the no-steal-back rule."),
+    ("Mr. Fantastic", "Reed Richards", "Fantastic Four", "Iron Man", "Elastic Reach", "Steal a frozen gift."),
+    ("Professor X", "Charles Xavier", "X-Men", "Iron Man", "Telepathy", "Peek inside any unopened gift before choosing."),
+    ("Phoenix", "Jean Grey", "X-Men", "Iron Man", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included. It's untouchable for the rest of the game, even by the Snap."),
+    ("Cyclops", "Scott Summers", "X-Men", "Cap", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
+    ("The Thing", "Ben Grimm", "Fantastic Four", "Cap", "Clobberin' Time", "Make one steal that no power can block, dodge, or undo."),
+    ("Gambit", "Remy LeBeau", "X-Men", "Iron Man", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
+    ("Human Torch", "Johnny Storm", "Fantastic Four", "Cap", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
+    ("Invisible Woman", "Sue Storm", "Fantastic Four", "Iron Man", "Vanish", "Your gift can't be stolen for the next 3 turns."),
     ("Sentry", "Bob Reynolds", "Thunderbolts", "Floater", "The Void", "Erase any opened gift from its owner, who must open a new one. The erased gift sits in the center; the next player may take it instead of opening."),
 ]
 BYNAME = {c[0]: c for c in CHARS}
@@ -320,12 +320,12 @@ h3 {{ font-size:38px; color:var(--ink); }}
 
 
 CW_STONES = [
-    ("Space", "#3b82f6", "Before any shot, re-rack up to two of your opponent's remaining cups however you want."),
-    ("Mind", "#f5c542", "Pull one opponent onto your side for three turns. Every turn they don't make a cup, they take a shot."),
-    ("Reality", "#e0413a", "The opposing shooter throws with one arm behind their back for their next three throws."),
-    ("Power", "#9b5cf6", "The opposing team drinks double for one made cup."),
-    ("Time", "#2fbf71", "Republican holder: put back two of your cups that were made. Democrat holder: whoever drank last on the other side drinks it again."),
-    ("Soul", "#f2913d", "Name a player you love on the opposing team. They take two shots."),
+    ("Space", "#3b82f6", "Send one slip the other team guessed this round back into the bowl."),
+    ("Mind", "#f5c542", "Borrow one opponent as an extra guesser for your team's next turn."),
+    ("Reality", "#e0413a", "The other team's next clue-giver must use an accent of your choice."),
+    ("Power", "#9b5cf6", "Your team's next correct slip counts triple."),
+    ("Time", "#2fbf71", "Add 20 seconds to your team's turn."),
+    ("Soul", "#f2913d", "Name a player you love on the other team. They take two shots."),
 ]
 
 
@@ -351,86 +351,136 @@ def gem_svg(color, size=64, stone="Power"):
             f'<ellipse cx="14" cy="12" rx="4" ry="2.4" fill="#fff" opacity=".55" transform="rotate(-30 14 12)"/></svg>')
 
 
+SB_ROUNDS = [
+    ("1", "Talk", "Say anything except the name or any word in it.", "60s"),
+    ("2", "One Word", "Exactly one word per slip. Choose wisely.", "60s"),
+    ("3", "Charades", "Act it out. No sounds at all.", "60s"),
+    ("4", "Sound Effects", "Noises only. No words, no gestures.", "75s"),
+    ("5", "Statues", "One frozen pose per slip. Change poses, but don't move in one.", "75s"),
+    ("6", "Endgame", "Your whole team acts it out together. One guesser, rotating.", "75s"),
+]
+SB_SIPS = [
+    ("The clue-giver says the name, or part of it", "Clue-giver sips. That slip is dead for the turn."),
+    ("Each skip after your one free skip", "Clue-giver sips."),
+    ("The other team steals your last slip", "Clue-giver sips."),
+    ("Your team loses a round", "Everyone on the losing team sips."),
+    ("The gold slip is guessed", "The other team sips, a toast to whoever wrote it."),
+    ("Tie after the last round", "Sudden-death charades. The losers finish their drinks."),
+]
+DOOM_SLIPS = [
+    ("Doom demands tribute", "Your whole team drinks."),
+    ("Confiscated", "Your last correct slip this turn goes back in the bowl."),
+    ("Doom voice", "Finish this turn in your best Doom voice."),
+    ("Treason", "A player from the other team gives your clues for the rest of this turn. You still score."),
+    ("The Snap", "Half your team's slips from this round go back in the bowl (round down)."),
+]
+
+
 def civil_war_poster_html():
     stones = "".join(
-        f"<div class='st'><div class='g'>{gem_svg(c, 56, n)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
+        f"<div class='st'><div class='g'>{gem_svg(c, 46, n)}</div><div><h4 style='color:{c}'>{n} Stone</h4><p>{e(t)}</p></div></div>"
         for n, c, t in CW_STONES)
+    rounds = "".join(f"<div class='rd'><div class='n display'>{n}</div><div><h4>{h} <span class='mono'>{t}</span></h4><p>{e(d)}</p></div></div>" for n, h, d, t in SB_ROUNDS)
+    sips = "".join(f"<div class='sp'><b>{e(w)}</b><span>{e(x)}</span></div>" for w, x in SB_SIPS)
+    dooms = "".join(f"<div class='dm'><b>{e(h)}</b> {e(t)}</div>" for h, t in DOOM_SLIPS)
     return f"""<style>{BASE_CSS}
 html, body {{ width:{POSTER_W}px; height:{POSTER_H}px; }}
-.p {{ position:absolute; inset:60px; border:6px solid var(--brass); outline:2px solid var(--holly); outline-offset:-22px;
-  padding:90px 80px 52px; z-index:2; display:flex; flex-direction:column; gap:20px; }}
-.kick {{ font-size:28px; color:var(--brass); display:flex; justify-content:space-between; }}
-h1 {{ font-size:118px; line-height:.86; }}
+.p {{ position:absolute; inset:56px; border:6px solid var(--brass); outline:2px solid var(--holly); outline-offset:-22px;
+  padding:84px 70px 44px; z-index:2; display:flex; flex-direction:column; gap:18px; }}
+.kick {{ font-size:22px; color:var(--brass); display:flex; justify-content:space-between; }}
+h1 {{ font-size:100px; line-height:.86; }}
 h1 span {{ color:var(--holly); display:block; }}
-.story {{ font-size:26px; line-height:1.42; color:var(--ink); max-width:1340px; }}
+.story {{ font-size:23px; line-height:1.42; }}
 .story em {{ color:var(--brass); font-style:normal; font-weight:700; }}
-.sides {{ display:grid; grid-template-columns:1fr 1fr; gap:30px; }}
-.side {{ border:3px solid var(--edge); padding:20px 26px; background:rgba(0,0,0,.2); }}
-.side h3 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:46px; line-height:1; }}
-.side .tag {{ font-size:22px; color:var(--dim); margin-top:6px; }}
-.side ul {{ margin:10px 0 0; padding-left:26px; font-size:23px; line-height:1.36; }}
-.side li {{ margin-top:6px; }}
-.side .win {{ margin-top:12px; padding-top:10px; border-top:2px dashed var(--edge); font-size:23px; line-height:1.4; }}
-.side .win b {{ color:var(--brass); }}
-.dem h3 {{ color:#5aa9e6; }} .rep h3 {{ color:var(--holly); }}
-.dem {{ border-color:#2f5f86; }} .rep {{ border-color:#7d2b29; }}
-.h2 {{ font-size:26px; color:var(--brass); }}
-.rules {{ display:grid; grid-template-columns:repeat(3, 1fr); gap:10px 36px; font-size:22px; line-height:1.36; }}
-.rules b {{ color:var(--ink); }} .rules span {{ color:var(--dim); }}
-.stones {{ display:grid; grid-template-columns:1fr 1fr; gap:14px 40px; }}
-.st {{ display:grid; grid-template-columns:52px 1fr; gap:16px; align-items:start; }}
-.st h4 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:30px; line-height:1; }}
-.st p {{ font-size:22px; line-height:1.34; margin-top:6px; }}
-.cup {{ display:flex; align-items:baseline; gap:22px; flex-wrap:wrap; border:3px solid var(--brass); padding:14px 24px; background:rgba(214,173,76,.08); }}
-.cup .mono {{ font-size:22px; color:var(--brass); }}
-.cup b {{ font-size:30px; color:var(--ink); }}
-.cup .sub {{ font-size:22px; color:var(--dim); }}
-.foot {{ margin-top:auto; font-size:22px; color:var(--dim); border-top:2px solid var(--edge); padding-top:18px; }}
-.lights {{ left:-50px; top:28px; }}
-.holly-a {{ right:20px; bottom:20px; transform:scale(1.4); transform-origin:bottom right; }}
+.teams {{ display:grid; grid-template-columns:1fr auto 1fr; gap:22px; align-items:center; }}
+.tm {{ border:3px solid var(--edge); padding:14px 20px; background:rgba(0,0,0,.2); }}
+.tm h3 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:42px; line-height:1; font-weight:400; }}
+.tm p {{ font-size:19px; color:var(--dim); margin-top:6px; line-height:1.35; }}
+.cap h3 {{ color:#5aa9e6; }} .cap {{ border-color:#2f5f86; }}
+.im h3 {{ color:var(--holly); }} .im {{ border-color:#7d2b29; }}
+.vs {{ font-family:Anton, sans-serif; font-size:44px; color:var(--brass); }}
+.h2 {{ font-size:21px; color:var(--brass); }}
+.how {{ display:grid; grid-template-columns:1fr 1fr; gap:8px 34px; font-size:20px; line-height:1.36; }}
+.how b {{ color:var(--ink); }} .how span {{ color:var(--dim); }}
+.rounds {{ display:grid; grid-template-columns:1fr 1fr; gap:10px 34px; }}
+.rd {{ display:grid; grid-template-columns:44px 1fr; gap:12px; }}
+.rd .n {{ font-size:44px; color:var(--holly); line-height:1; }}
+.rd h4 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-weight:400; font-size:27px; line-height:1; }}
+.rd h4 .mono {{ font-size:16px; color:var(--brass); margin-left:8px; }}
+.rd p {{ font-size:19px; line-height:1.32; margin-top:4px; color:var(--dim); }}
+.cols {{ display:grid; grid-template-columns:1.15fr 1fr; gap:34px; }}
+.sp {{ display:grid; grid-template-columns:1fr; padding:6px 0; border-top:1px dashed var(--edge); }}
+.sp b {{ font-size:19px; color:var(--ink); }} .sp span {{ font-size:18px; color:var(--dim); }}
+.dm {{ font-size:18px; line-height:1.34; padding:6px 0; border-top:1px dashed var(--edge); color:var(--dim); }}
+.dm b {{ color:var(--holly); }}
+.stones {{ display:grid; grid-template-columns:1fr 1fr; gap:10px 34px; }}
+.st {{ display:grid; grid-template-columns:46px 1fr; gap:12px; align-items:start; }}
+.st h4 {{ font-family:Anton, sans-serif; text-transform:uppercase; font-size:24px; line-height:1; font-weight:400; }}
+.st p {{ font-size:18px; line-height:1.3; margin-top:3px; }}
+.cup {{ display:flex; align-items:baseline; gap:18px; flex-wrap:wrap; border:3px solid var(--brass); padding:10px 20px; background:rgba(214,173,76,.08); }}
+.cup .mono {{ font-size:18px; color:var(--brass); }}
+.cup b {{ font-size:24px; }} .cup .sub {{ font-size:18px; color:var(--dim); }}
+.foot {{ margin-top:auto; font-size:18px; color:var(--dim); border-top:2px solid var(--edge); padding-top:12px; }}
+.lights {{ left:-50px; top:24px; }}
+.holly-a {{ right:16px; bottom:16px; transform:scale(1.2); transform-origin:bottom right; }}
 .holly-b, .flake {{ display:none; }}
 </style>
 <div class="p">
- <div class="kick mono"><span>Spotlight game · Cup warfare</span><span>Merry Doomsday</span></div>
+ <div class="kick mono"><span>Spotlight game · The great divide</span><span>Merry Doomsday</span></div>
  <h1 class="display">Avengers: <span>Civil War</span></h1>
- <div class="story">Doom didn't need an army to break the heroes. He needed <em>one political take in the group chat</em>.
- Within minutes the team had split down the middle, and nobody was apologizing. With the multiverse watching,
- the heroes agreed to settle it the way great nations always have: <em>ten cups a side, one table, no accords</em>.
- Your character card already picked your side. The Infinity Stones you won in Jeopardy are your secret weapons.</div>
- <div class="sides">
-  <div class="side dem">
-   <h3>Team Democrat</h3>
-   <div class="tag mono">Equality for all</div>
-   <ul>
-    <li>Your 10 cups are scattered anywhere on your half of the table, every one with the same, smaller pour.</li>
-    <li>Affordable healthcare: when one of your cups is made, drink it, refill it and put it right back.</li>
-   </ul>
-   <div class="win"><b>You win</b> when the Republicans run out of ammunition: every one of their cups is made.</div>
-  </div>
-  <div class="side rep">
-   <h3>Team Republican</h3>
-   <div class="tag mono">Free market</div>
-   <ul>
-    <li>Your 10 cups stand in a 4-3-2-1 pyramid. The front row gets the biggest pour, the back row the smallest.</li>
-    <li>No bailouts: when one of your cups is made, drink it and it's gone for good.</li>
-   </ul>
-   <div class="win"><b>You win</b> when the Democrats give up and surrender by bending over.</div>
-  </div>
+ <div class="story">Doom didn't need an army to break the heroes. He just asked one question in the group chat:
+ <em>Cap or Iron Man?</em> The room split down the middle. No shields, no repulsors: the war is fought with
+ <em>one bowl of names, a 60-second clock, and terrible acting</em>. Your character card already chose your side.</div>
+ <div class="teams">
+  <div class="tm cap"><h3>Team Cap</h3><p>Led by whoever holds the Captain America card.</p></div>
+  <div class="vs">VS</div>
+  <div class="tm im"><h3>Team Iron Man</h3><p>Led by whoever holds the Iron Man card.</p></div>
  </div>
- <div class="cup"><span class="mono">Santa Cup</span><b>Winning side: +10 points for every player.</b><span class="sub">Losing side: +2 each for surviving the war.</span></div>
- <div class="h2 mono">Rules of engagement</div>
- <div class="rules">
-  <div><b>Two balls a turn.</b> <span>Teammates rotate, so everyone shoots.</span></div>
-  <div><b>One round.</b> <span>It runs long. Pace yourselves.</span></div>
-  <div><b>Bring your card.</b> <span>It says which side you fight for.</span></div>
-  <div><b>No re-racks</b> <span>except by the Space Stone.</span></div>
-  <div><b>Stones:</b> <span>each one works once, any time, for its holder's original side.</span></div>
-  <div><b>Call it out loud</b> <span>before you use a stone, or it didn't happen.</span></div>
+ <div class="h2 mono">How it works</div>
+ <div class="how">
+  <div><b>Fill the bowl.</b> <span>Everyone writes 4 slips: a Marvel character, something Christmas, someone in this room, and something from this year. Add the Doom slips and the gold slip.</span></div>
+  <div><b>Take turns.</b> <span>One clue-giver pulls slips and gets their own team to guess as many as they can before time's up. Teams alternate. Everyone gives clues before anyone goes twice.</span></div>
+  <div><b>One free skip a turn.</b> <span>Skipped slips go back in the bowl.</span></div>
+  <div><b>Steal.</b> <span>Time runs out mid-slip? The other team gets 5 seconds to shout it.</span></div>
+  <div><b>Same bowl, six rounds.</b> <span>When the bowl empties, count each team's slips, refill it with every slip, and play the next round.</span></div>
+  <div><b>Stones:</b> <span>each one works once, any time, called out loud.</span></div>
+ </div>
+ <div class="h2 mono">The six rounds</div>
+ <div class="rounds">{rounds}</div>
+ <div class="cols">
+  <div><div class="h2 mono" style="margin-bottom:6px">Sip rules · seltzer counts</div>{sips}</div>
+  <div><div class="h2 mono" style="margin-bottom:6px">Doom slips · obey on the spot</div>{dooms}<div class="dm"><b style="color:var(--brass)">Gold slip</b> Worth 3 slips.</div></div>
  </div>
  <div class="h2 mono">The Infinity Stones</div>
  <div class="stones">{stones}</div>
- <div class="foot">Drink what you can. Seltzer counts. Nobody drives home.</div>
+ <div class="cup"><span class="mono">Santa Cup</span><b>Most slips after six rounds wins: +10 every player.</b><span class="sub">Losing side +2 each.</span></div>
+ <div class="foot">Running long? Drop Statues, then Sound Effects. Nobody drives home.</div>
 </div>{DECOR}"""
+
+
+def slip_html(kind, title, text):
+    gold = kind == "gold"
+    acc = "var(--brass)" if gold else "var(--holly)"
+    return f"""<div class="slip" style="--acc:{acc}">
+  <div class="top mono">{'Gold slip' if gold else 'Doom slip'}</div>
+  <div class="t display">{e(title)}</div>
+  <p>{e(text)}</p>
+  <div class="b mono">Civil War · Merry Doomsday</div>
+</div>"""
+
+
+def slips_html(items):
+    cards = "".join(slip_html(*it) for it in items)
+    return f"""<style>{BASE_CSS}
+.wrap {{ position:absolute; inset:0; display:grid; grid-template-columns:repeat(3,1fr); }}
+.slip {{ margin:44px 36px; border:5px solid var(--acc); outline:2px solid var(--edge); outline-offset:-16px;
+  padding:44px 34px 32px; display:flex; flex-direction:column; gap:22px; text-align:center; }}
+.slip .top {{ font-size:22px; color:var(--acc); }}
+.slip .t {{ font-size:74px; color:var(--acc); line-height:.95; margin-top:20px; }}
+.slip p {{ font-size:32px; line-height:1.3; }}
+.slip .b {{ margin-top:auto; font-size:16px; color:var(--dim); }}
+.cut {{ position:absolute; top:0; bottom:0; border-left:3px dashed #5E7466; }}
+</style><div class="wrap">{cards}</div><div class="cut" style="left:600px"></div><div class="cut" style="left:1200px"></div>"""
 
 
 def white_elephant_poster_html():
@@ -512,6 +562,10 @@ def main():
     rng = random.Random(1205); rng.shuffle(says); rng.shuffle(dos)
     for k, (sy, do) in enumerate(zip(says, dos), 1):
         jobs.append((f"{len(people) + k:02d}-contract.jpg", pair_html(sy, do)))
+    slips = [("doom",) + d for d in DOOM_SLIPS] + [("gold", "Worth 3", "Write one name on the back. Whoever's team guesses it scores 3 slips.")]
+    n = len(jobs)
+    for k in range(0, len(slips), 3):
+        jobs.append((f"{n + k // 3 + 1:02d}-civil-war-slips.jpg", slips_html(slips[k:k + 3])))
     with sync_playwright() as p:
         b = p.chromium.launch()
         pg = b.new_page(viewport={"width": 1800, "height": 1200})
