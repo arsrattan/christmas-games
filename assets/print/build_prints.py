@@ -27,14 +27,18 @@ CHARS = [
 BYNAME = {c[0]: c for c in CHARS}
 
 CONTRACTS = [
-    ("say", "Moist"), ("say", "Daddy"), ("say", "Nipple"), ("say", "Thicc"), ("say", "Yeehaw"),
-    ("say", "Bazinga"), ("say", "Booty"), ("say", "Diarrhea"), ("say", "Wiener"), ("say", "Horny"),
-    ("say", "Boobs"), ("say", "Balls"), ("say", "That's what she said"),
-    ("do", "Fart on someone (a fake with sound effects counts)"), ("do", "Twerk"), ("do", "Moonwalk"), ("do", "Give you a piggyback ride"),
-    ("do", "Sit on someone's lap"), ("do", "Sniff your armpit"), ("do", "Try to lick their own elbow"),
-    ("do", "Take a duck-face selfie with you"), ("do", "Sing a line in full opera voice"),
-    ("do", "Drink from a cup with no hands"), ("do", "Feed you a bite of food"),
-    ("do", "Talk in a British accent for a full sentence"), ("do", "Flex and kiss their own bicep"),
+    # Say it: one word or a short phrase you can trick out of someone in conversation.
+    ("say", "Kegel"), ("say", "Throuple"), ("say", "Thong"), ("say", "Spank"), ("say", "Cougar"),
+    ("say", "Gremlin"), ("say", "Bootylicious"), ("say", "Pube"), ("say", "Toot"), ("say", "Juicy"),
+    ("say", "Llama"), ("say", "Dumpster fire"), ("say", "Gonorrhea"),
+    # Do it: you can ask once; each one costs the target a little dignity.
+    ("do", "Fart on someone (a fake with sound effects counts)"), ("do", "Twerk for five full seconds"),
+    ("do", "Propose to someone on one knee"), ("do", "Let you draw a mustache on them in washable marker"),
+    ("do", "Eat a spoonful of mustard"), ("do", "Act out a dramatic death scene, collapse and all"),
+    ("do", "Sniff someone's socked foot"), ("do", "Wear a gift bow on their head for 10 minutes"),
+    ("do", "Give someone a piggyback ride across the room"), ("do", "Serenade someone on one knee for 10 seconds"),
+    ("do", "Moo as loud as they can"), ("do", "Talk like a pirate for a full minute"),
+    ("do", "Let you feed them a bite of food, airplane-style"),
 ]
 
 # Deal the core cards first; add the extras only once every core card is out (keeps factions even).
