@@ -8,20 +8,20 @@ FONTS = os.path.join(HERE, "fonts")
 
 # Popularity order, most to least.
 CHARS = [
-    ("Iron Man", "Tony Stark", "Avengers", "Iron Man", "The Snap", "After the final turn, swap your gift with anyone's, even a frozen one."),
-    ("Spider-Man", "Peter Parker", "Avengers", "Iron Man", "Web-Sling", "Steal twice in one turn. Keep the gift you like better; the other goes back to its owner."),
+    ("Iron Man", "Tony Stark", "Avengers", "Iron Man", "The Snap", "After the final turn, swap your gift with anyone's, as long as it isn't frozen."),
+    ("Spider-Man", "Peter Parker", "Avengers", "Iron Man", "Web-Sling", "Steal a gift. The person you took it from has to open a new gift instead of stealing."),
     ("Captain America", "Steve Rogers", "Avengers", "Cap", "Shield", "Block one steal of your gift. The thief has to pick a different move."),
     ("Thor", "Odinson", "Avengers", "Cap", "Bifrost", "Beam out of a bad gift: send yours back to the pile, opened, and unwrap a new one."),
     ("Hulk", "Bruce Banner", "Avengers", "Cap", "Smash", "Unwrap two gifts at once and keep one. The other goes back to the pile, opened."),
     ("Wolverine", "Logan", "X-Men", "Cap", "Healing Factor", "Steal your gift right back, ignoring the no-steal-back rule."),
     ("Mr. Fantastic", "Reed Richards", "Fantastic Four", "Iron Man", "Elastic Reach", "Steal a frozen gift."),
-    ("Professor X", "Charles Xavier", "X-Men", "Iron Man", "Telepathy", "Peek inside any unopened gift before choosing."),
-    ("Phoenix", "Jean Grey", "X-Men", "Iron Man", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included. It's untouchable for the rest of the game, even by the Snap."),
+    ("Professor X", "Charles Xavier", "X-Men", "Iron Man", "Telepathy", "Peek inside up to two unopened gifts before choosing."),
+    ("Phoenix", "Jean Grey", "X-Men", "Iron Man", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included."),
     ("Cyclops", "Scott Summers", "X-Men", "Cap", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
-    ("The Thing", "Ben Grimm", "Fantastic Four", "Cap", "Clobberin' Time", "Make one steal that no power can block, dodge, or undo."),
+    ("The Thing", "Ben Grimm", "Fantastic Four", "Cap", "Clobberin' Time", "Make one steal nothing can block, and that gift can't be stolen from you until your next turn."),
     ("Gambit", "Remy LeBeau", "X-Men", "Iron Man", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
     ("Human Torch", "Johnny Storm", "Fantastic Four", "Cap", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
-    ("Invisible Woman", "Sue Storm", "Fantastic Four", "Iron Man", "Vanish", "Your gift can't be stolen for the next 3 turns."),
+    ("Invisible Woman", "Sue Storm", "Fantastic Four", "Iron Man", "Vanish", "Your gift can't be stolen for the next 5 turns. Use it any time, even to cancel a steal of your gift."),
     ("Sentry", "Bob Reynolds", "Thunderbolts", "Floater", "The Void", "Erase any opened gift from its owner, who must open a new one. The erased gift sits in the center; the next player may take it instead of opening."),
 ]
 BYNAME = {c[0]: c for c in CHARS}
@@ -490,11 +490,11 @@ def white_elephant_poster_html():
         for n in order)
     rulings = [
         ("The Thing vs. Captain America", "Clobberin' Time can't be blocked. The Thing wins."),
-        ("Anyone vs. Phoenix", "Once Phoenix claims a gift, nobody can take it: not The Thing, not Mr. Fantastic, not the Snap."),
-        ("Spider-Man's double steal", "Only the gift he keeps counts toward its freeze."),
+        ("Phoenix vs. the Snap", "Phoenix can take a frozen gift. The Snap can't, so freeze what you want to keep."),
+        ("Web-Sling", "The person Spider-Man stole from opens a new gift. That's their whole turn."),
         ("Gifts sent back to the tree", "From Thor or Cyclops: they sit opened. On your turn you may take one instead of opening a new gift."),
-        ("Vanish", "Lasts for the next 3 turns by anyone, not 3 of hers."),
-        ("Two powers at once", "First to announce goes first. Shield, Healing Factor and Dark Phoenix can only answer a steal right after it happens."),
+        ("Vanish", "Lasts for the next 5 turns by anyone. Using it to cancel a steal still counts as using it."),
+        ("Two powers at once", "First to announce goes first. Shield, Vanish, Healing Factor and Dark Phoenix can answer a steal right after it happens."),
     ]
     rows = "".join(f"<div class='rl'><b>{h}</b><span>{e(t)}</span></div>" for h, t in rulings)
     return f"""<style>{BASE_CSS}
