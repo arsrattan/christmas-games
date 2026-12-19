@@ -19,10 +19,15 @@ CHARS = [
     ("Phoenix", "Jean Grey", "X-Men", "Iron Man", "Dark Phoenix Rising", "Once your gift has been stolen, take any gift, frozen included."),
     ("Cyclops", "Scott Summers", "X-Men", "Cap", "Optic Blast", "Blast open two unopened gifts. Keep the one you want; the other goes back to the pile, opened."),
     ("The Thing", "Ben Grimm", "Fantastic Four", "Cap", "Clobberin' Time", "Make one steal nothing can block, and that gift can't be stolen from you until your next turn."),
-    ("Gambit", "Remy LeBeau", "X-Men", "Iron Man", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
+    ("Gambit", "Remy LeBeau", "X-Men", "Cap", "Charged Card", "Challenge any player to a high-card draw. Win and you swap gifts; lose and you keep yours."),
     ("Human Torch", "Johnny Storm", "Fantastic Four", "Cap", "Flame On", "Make your gift too hot to touch: it freezes instantly, even with fewer than 3 steals."),
     ("Invisible Woman", "Sue Storm", "Fantastic Four", "Iron Man", "Vanish", "Your gift can't be stolen for the next 5 turns. Use it any time, even to cancel a steal of your gift."),
     ("Sentry", "Bob Reynolds", "Thunderbolts", "Floater", "The Void", "Erase any opened gift from its owner, who must open a new one. The erased gift sits in the center; the next player may take it instead of opening."),
+    ("Black Widow", "Natasha Romanoff", "Avengers", "Iron Man", "Widow's Bite", "Cancel a power as it's announced, even The Snap or Clobberin' Time. Both cards are spent."),
+    ("Rogue", "Anna Marie", "X-Men", "Iron Man", "Absorption", "Copy one power that already took effect. Follow its timing. No canceled powers or second Snap."),
+    ("Storm", "Ororo Munroe", "X-Men", "Cap", "Lightning Strike", "Between moves before The Snap, swap any two players' unfrozen gifts. Neither has to be yours."),
+    ("Ms. Marvel", "Kamala Khan", "Fantastic Four", "Cap", "Embiggen", "Open a wrapped gift on your turn. Keep it or swap for another player's unfrozen gift."),
+    ("She-Hulk", "Jennifer Walters", "Fantastic Four", "Iron Man", "Hulk Smash", "Thaw one frozen gift before a steal. Set it to two steals. The next successful steal refreezes it."),
 ]
 BYNAME = {c[0]: c for c in CHARS}
 
@@ -44,8 +49,9 @@ CONTRACTS = [
 # Deal the core cards first; add the extras only once every core card is out (keeps factions even).
 CORE_SET = ["Iron Man", "Spider-Man", "Captain America", "Thor",
             "Wolverine", "Professor X", "Phoenix", "Cyclops",
-            "The Thing", "Human Torch", "Mr. Fantastic"]
-EXTRA_SET = ["Invisible Woman", "Gambit"]
+            "The Thing", "Human Torch", "Mr. Fantastic",
+            "Invisible Woman", "Gambit", "Black Widow", "Rogue", "Storm", "Ms. Marvel", "She-Hulk"]
+EXTRA_SET = []
 
 # 24x36 posters: 2:3 layout, rendered at 200 dpi (4800 x 7200 px).
 POSTER_W, POSTER_H, POSTER_SCALE = 1440, 2160, 10 / 3
