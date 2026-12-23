@@ -124,6 +124,7 @@ function GamePanel({ state, act }) {
           <>
             <p className="muted"><b style={{ color: 'var(--gold-soft)' }}>{a.category}</b> for {a.value}{a.dailyDouble ? ' (Daily Double)' : ''}</p>
             <p className="gm-clue">{a.question}</p>
+            {a.prompt && <p className="muted">Then the vote: <b>{a.prompt}</b></p>}
             {a.audio && (
               <div className="row gm-tune">
                 <span className="muted">♪ Song clip on the TV{g.tune?.cmd === 'play' ? ' (playing)' : ''}:</span>

@@ -7,6 +7,8 @@ import { makeIntro, holdLeft, publicIntro, waitText } from '../../shared/hold.js
 //                      ↳ wrong or pass → buzz (other teams) → answering → reveal → board …
 //         board → wager → dd-clue → reveal (Daily Double: picking team only, no buzzers)
 //         board → stone → reveal (Infinity Stone: the room votes on a picking-team member)
+//         board → clue … → correct answer → stone → reveal (two-step stone tile with a `prompt`:
+//         a normal trivia clue first; the team that gets it right is put to the room vote)
 // The room owns players/teams/scores; this owns the board and the clue in play.
 // Every action returns an error string (toast) or undefined on success.
 
@@ -32,7 +34,7 @@ function slotClues(clues) {
   const standard = values.every(v => v % 100 === 0 && v >= 100 && v <= SLOTS * 100) && new Set(values).size === values.length
   clues.slice(0, SLOTS).forEach((c, i) => {
     const idx = standard ? c.value / 100 - 1 : i
-    slots[idx] = { value: c.value, question: c.question, answer: c.answer, stone: c.stone || null, dailyDouble: !!c.dailyDouble, audio: c.audio || null, done: false, missing: false }
+    slots[idx] = { value: c.value, question: c.question, answer: c.answer, stone: c.stone || null, prompt: c.prompt || null, dailyDouble: !!c.dailyDouble, audio: c.audio || null, done: false, missing: false }
   })
   if (!standard) {
     // keep padding values increasing after the last real clue
@@ -128,7 +130,7 @@ export class JeopardyGame {
     this.lastResult = null
     this.votes = new Map()
     this.tune = clue.audio ? { n: (this.tune?.n || 0) + 1, cmd: 'play' } : null
-    if (clue.stone && this.candidates().length) this.stage = 'stone'
+    if (clue.stone && !clue.prompt && this.candidates().length) this.stage = 'stone'
     else this.stage = clue.dailyDouble && this.room.teams.has(this.pickingTeamId) ? 'wager' : 'clue'
     if (this.stage === 'stone') this.introduce('stone')
     else if (this.stage === 'wager') this.introduce('daily-double')
@@ -192,6 +194,17 @@ export class JeopardyGame {
     return this.awardStone(leaders[0])
   }
 
+  /** Two-step stone tile answered correctly: put the answering team to the room vote. */
+  toStoneVote() {
+    const clue = this.clue()
+    if (!clue?.stone || !clue.prompt || !this.candidates().length) return false
+    this.buzzed = null
+    this.votes = new Map()
+    this.stage = 'stone'
+    this.introduce('stone')
+    return true
+  }
+
   awardStone(playerId) {
     if (this.stage !== 'stone') return 'No vote running'
     const p = this.room.players.get(playerId)
@@ -199,9 +212,9 @@ export class JeopardyGame {
     const clue = this.clue()
     const counts = this.tally()
     this.room.stones[clue.stone] = { playerId: p.id, name: p.name, teamId: p.teamId }
-    this.room.addTeamScore(p.teamId, clue.value)
+    if (!clue.prompt) this.room.addTeamScore(p.teamId, clue.value) // two-step tiles scored when answered
     this.lastResult = {
-      correct: true, nobody: false, teamId: p.teamId, playerName: p.name, delta: clue.value,
+      correct: true, nobody: false, teamId: p.teamId, playerName: p.name, delta: clue.prompt ? 0 : clue.value, answer: clue.prompt ? clue.answer : null,
       stone: clue.stone, votes: [...counts].map(([id, n]) => ({ id, name: this.room.players.get(id)?.name, n })).sort((a, b) => b.n - a.n),
     }
     clue.done = true
@@ -271,7 +284,7 @@ export class JeopardyGame {
       if (!correct) return this.firstShotMissed(-Math.floor(clue.value / 2), false)
       this.room.addTeamScore(this.pickingTeamId, clue.value)
       this.lastResult = { correct: true, nobody: false, teamId: this.pickingTeamId, playerName: null, delta: clue.value, firstShot: true }
-      return this.finish()
+      return this.toStoneVote() || this.finish()
     }
     if (this.stage !== 'answering') return 'Nobody is answering'
     const p = this.room.players.get(this.buzzed)
@@ -280,7 +293,7 @@ export class JeopardyGame {
       this.room.addTeamScore(teamId, clue.value)
       this.lastResult = { correct: true, nobody: false, teamId, playerName: p?.name || null, delta: clue.value }
       if (teamId && this.room.teams.has(teamId)) this.pickingTeamId = teamId
-      return this.finish()
+      return this.toStoneVote() || this.finish()
     }
     const delta = -Math.floor(clue.value / 2)
     this.room.addTeamScore(teamId, delta)
@@ -366,7 +379,8 @@ export class JeopardyGame {
         dailyDouble: !!clue.dailyDouble,
         stone: clue.stone || null,
         stoneColor: clue.stone ? STONES[clue.stone].color : null,
-        answer: this.stage === 'reveal' && !clue.stone ? clue.answer : null,
+        answer: this.stage === 'reveal' && (!clue.stone || clue.prompt) ? clue.answer : null,
+        prompt: this.stage === 'stone' || this.stage === 'reveal' ? clue.prompt || null : null,
         audio: this.stage === 'wager' ? null : clue.audio || null,
       } : null,
       tune: this.tune && this.stage !== 'wager' ? { ...this.tune } : null,
@@ -384,7 +398,7 @@ export class JeopardyGame {
   gmSecret() {
     const clue = this.clue()
     return {
-      answer: clue ? (clue.stone ? 'Room vote — no right answer' : clue.answer) : null,
+      answer: clue ? (clue.stone && (!clue.prompt || this.stage === 'stone') ? 'Room vote — no right answer' : clue.answer) : null,
       // live tally for the GM only, so the TV can keep the suspense
       tally: this.stage === 'stone' ? [...this.tally()].map(([id, n]) => ({ id, name: this.room.players.get(id)?.name, n })) : null,
     }

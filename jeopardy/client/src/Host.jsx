@@ -221,7 +221,8 @@ function StoneVote({ state, picker }) {
     <div className="stone-screen" style={{ '--gem': a.stoneColor }}>
       <Gem color={a.stoneColor} size={140} />
       <div className="stone-word">The {a.stone} Stone</div>
-      <p className="stone-prompt">{a.question}</p>
+      {a.prompt && <p className="muted">Answered right! Now the room decides who on <b style={{ color: picker?.color }}>{picker?.name}</b> claims the stone:</p>}
+      <p className="stone-prompt">{a.prompt || a.question}</p>
       <p className="muted">Everyone else: vote on your phone for who on <b style={{ color: picker?.color }}>{picker?.name}</b> fits best.</p>
       {v && (
         <>
@@ -249,7 +250,7 @@ function StoneReveal({ state }) {
       {r.votes?.length > 0 && (
         <ul className="tally">{r.votes.map(x => <li key={x.id}>{x.name} <b>{x.n}</b></li>)}</ul>
       )}
-      {a && <p className="muted">{a.question}</p>}
+      {a && <p className="muted">{a.prompt || a.question}</p>}
     </div>
   )
 }
@@ -266,6 +267,7 @@ function Clue({ state, picker }) {
         <b>{a.category}</b> {a.dailyDouble ? `Daily Double, wager ${g.wager ?? "?"}` : `for ${a.value}`}
       </p>
       <p className="clue-text">{a.question}</p>
+      {a.stone && <p className="clue-meta" style={{ color: a.stoneColor }}>The {a.stone} Stone is at stake: get it right to claim the vote</p>}
       {g.stage === 'clue' && (g.firstShot && picker
         ? <div className="banner answering" style={teamStyle(picker.color)}>{picker.name}: first shot. Answer or pass</div>
         : <div className="banner">Listen up — buzzers open soon</div>)}

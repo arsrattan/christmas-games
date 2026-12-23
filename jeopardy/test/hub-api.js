@@ -36,7 +36,7 @@ if (team('Fantastic Four').icon !== null) fail('a team without an icon should ha
 ok('opts.title and opts.teams (with icons) show in public state')
 
 const q = await room.loadQuestions()
-if (q.source !== 'file' || q.categories.length !== 6 || q.error) fail(`sheetUrl '' should skip the env sheet: ${q.source} ${q.error}`)
+if (q.source !== 'file' || q.categories.length !== 8 || q.error) fail(`sheetUrl '' should skip the env sheet: ${q.source} ${q.error}`)
 ok("sheetUrl '' skips SHEET_CSV_URL, default questions file loads")
 
 const csv = path.join(tmp, 'q.csv')
