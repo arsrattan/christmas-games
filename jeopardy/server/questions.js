@@ -49,7 +49,7 @@ export function parseCSV(text) {
 
 const TRUTHY = new Set(['yes', 'y', 'true', '1', 'x'])
 const normHeader = h => String(h || '').trim().toLowerCase().replace(/[\s-]+/g, '_')
-const HEADER_ALIASES = { dailydouble: 'daily_double', dd: 'daily_double', clue: 'question', song: 'audio', clip: 'audio', tune: 'audio', audio_url: 'audio', audiourl: 'audio' }
+const HEADER_ALIASES = { most_likely: 'prompt', most_likely_to: 'prompt', vote: 'prompt', dailydouble: 'daily_double', dd: 'daily_double', clue: 'question', song: 'audio', clip: 'audio', tune: 'audio', audio_url: 'audio', audiourl: 'audio' }
 
 /**
  * Validate parsed rows into { categories, warnings }.
@@ -69,7 +69,7 @@ export function buildBoard(rows) {
       warnings: [`The header row is missing column(s): ${missing.join(', ')}. Expected: category,value,question,answer,stone,daily_double`],
     }
   }
-  const ci = col('category'), vi = col('value'), qi = col('question'), ai = col('answer'), di = col('daily_double'), si = col('stone'), ui = col('audio')
+  const ci = col('category'), vi = col('value'), qi = col('question'), ai = col('answer'), di = col('daily_double'), si = col('stone'), ui = col('audio'), pi = col('prompt')
   const usedStones = new Set()
   const byKey = new Map() // lowercased name -> { name, clues }
   const order = []
@@ -107,7 +107,9 @@ export function buildBoard(rows) {
       byKey.set(key, c)
       order.push(c)
     }
-    byKey.get(key).clues.push({ value, question, answer: answer || 'Room vote', stone, dailyDouble: !stone && TRUTHY.has(get(di).toLowerCase()), audio: clip.src || null })
+    const prompt = stone ? get(pi) : ''
+    if (prompt && !answer) { warnings.push(`Row ${line} (${category} ${value}): a stone tile with a prompt needs a trivia answer — skipped.`); continue }
+    byKey.get(key).clues.push({ value, question, answer: answer || 'Room vote', stone, prompt: prompt || null, dailyDouble: !stone && TRUTHY.has(get(di).toLowerCase()), audio: clip.src || null })
   }
   if (droppedCats.size) {
     warnings.push(`Only ${MAX_CATEGORIES} categories fit on the board — ignored: ${[...droppedCats].join(', ')}.`)

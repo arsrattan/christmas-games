@@ -1,31 +1,41 @@
-category,value,question,answer,stone
-Road to Doomsday,100,"Tony Stark's last words before his snap in Avengers: Endgame are these four words.","What is ""I am Iron Man""?",
-Road to Doomsday,200,This 2025 movie is Sam Wilson's first as the star with the shield.,What is Captain America: Brave New World?,
-Road to Doomsday,300,"In Fantastic Four: First Steps, this silver herald arrives to announce that Galactus is coming.",Who is the Silver Surfer?,
-Road to Doomsday,400,"Most likely to get lost in a parking garage, then insist it was a shortcut?",Room vote,Space
-Road to Doomsday,500,"In Endgame's time heist, Rhodey and Nebula travel to the planet Morag in this year to grab the Power Stone.",What is 2014?,
-Late 90s Kid,100,"Miley Stewart's secret pop-star alter ego, hidden under a blonde wig on Disney Channel.",Who is Hannah Montana?,
-Late 90s Kid,200,"In this 2006 Disney Channel Original Movie, Troy and Gabriella turn East High upside down by joining the musical.",What is High School Musical?,
-Late 90s Kid,300,Most likely to still be wrapping their gift in the car on the way to the party?,Room vote,Time
-Late 90s Kid,400,"In Avatar: The Last Airbender, Aang is the last surviving member of this nation.",What are the Air Nomads?,
-Late 90s Kid,500,"On Club Penguin, you could adopt these round, fluffy pets in a rainbow of colors.",What are puffles?,
-Christmas Movies,100,"Buddy ends up at the North Pole after crawling into this person's sack as a baby.",Who is Santa Claus?,
-Christmas Movies,200,"Ralphie's dream Christmas present in A Christmas Story, despite warnings that he'll shoot his eye out.",What is a Red Ryder BB gun?,
-Christmas Movies,300,This Muppet plays Bob Cratchit in The Muppet Christmas Carol.,Who is Kermit the Frog?,
-Christmas Movies,400,"In Love Actually, this actor plays the British Prime Minister who dances through 10 Downing Street.",Who is Hugh Grant?,
-Christmas Movies,500,Most likely to cry at a Christmas commercial and deny it?,Room vote,Soul
-Before and After,100,Santa's most famous reindeer's full title + the 2000 Ben Affleck heist movie set on Christmas Eve.,What is Rudolph the Red-Nosed Reindeer Games?,
-Before and After,200,"Most likely to talk the whole group into ""one more round,"" then be the first one to leave?",Room vote,Mind
-Before and After,300,Bruce Banner's 2008 movie + the mustached wrestler famous for his leg drop.,What is The Incredible Hulk Hogan?,
-Before and After,400,Natasha Romanoff's codename + a V-shaped hairline.,What is Black Widow's Peak?,
-Before and After,500,The carol first sung in an Austrian village in 1818 + the 2006 Ben Stiller comedy where the exhibits come to life.,What is Silent Night at the Museum?,
-Pop Warner Culture,100,Wednesday Addams gets shipped off to this academy for outcasts on Netflix's Wednesday.,What is Nevermore Academy?,
-Pop Warner Culture,200,"On HBO's The White Lotus, the White Lotus is a chain of these.",What are luxury resorts?,
-Pop Warner Culture,300,Ted Lasso crosses the Atlantic to coach this fictional Premier League club.,What is AFC Richmond?,
-Pop Warner Culture,400,Most likely to believe a fake headline and forward it to the family group chat?,Room vote,Reality
-Pop Warner Culture,500,"On Succession, the Roy family fights over control of this media conglomerate.",What is Waystar Royco?,
-Finish the Carol,100,"Finish the carol: ""Deck the halls with boughs of holly…""","""…Fa la la la la, la la la la!"" (Deck the Halls)",
-Finish the Carol,200,"Finish the carol: ""Joy to the world, the Lord is come! Let earth…""","""…receive her King!"" (Joy to the World)",
-Finish the Carol,300,"Most likely to start a fight over the rules of a board game, then quit when they start losing?",Room vote,Power
-Finish the Carol,400,"Finish the carol: ""Silent night, holy night, all is calm…""","""…all is bright."" (Silent Night)",
-Finish the Carol,500,"Finish the carol: ""Good King Wenceslas looked out, on the feast of…""","""…Stephen."" (Good King Wenceslas)",
+category,value,question,answer,stone,prompt
+Road to Avengers: Doomsday,100,"Thor's hammer, which only the worthy can lift.",What is Mjolnir?,,
+Road to Avengers: Doomsday,200,The purple Titan who snapped away half of all life in Avengers: Infinity War.,Who is Thanos?,,
+Road to Avengers: Doomsday,300,The hidden African nation that's home to vibranium and the Black Panther.,What is Wakanda?,,
+Road to Avengers: Doomsday,400,"The artificial intelligence Tony Stark and Bruce Banner built, which tried to wipe out humanity in 2015's Age of Ultron.",Who is Ultron?,Space,Most likely to spend the whole family gathering on their phone?
+Road to Avengers: Doomsday,500,"The Winter Soldier's full first, middle and last name.",Who is James Buchanan Barnes?,,
+Late 90s Kids Shows,100,This yellow sea sponge lives in a pineapple under the sea.,Who is SpongeBob SquarePants?,,
+Late 90s Kids Shows,200,"Cartoon Network's crime-fighting trio Blossom, Bubbles and Buttercup.",Who are the Powerpuff Girls?,,
+Late 90s Kids Shows,300,"On Nickelodeon's Hey Arnold!, Arnold's head is famously shaped like this.",What is a football?,Time,Most likely to show up an hour late and still ask when dinner is?
+Late 90s Kids Shows,400,"Dexter hides this behind a secret bookshelf in his bedroom, and his sister Dee Dee keeps breaking into it.",What is his laboratory?,,
+Late 90s Kids Shows,500,"In Disney Channel's 1999 movie Smart House, the house's computer goes by this three-letter name.",What is PAT?,,
+2000s Bollywood,100,Aamir Khan leads a village cricket team against the British in this Oscar-nominated 2001 film.,What is Lagaan?,,
+2000s Bollywood,200,Hrithik Roshan befriends an alien named Jadoo in this 2003 film.,What is Koi... Mil Gaya?,,
+2000s Bollywood,300,Shah Rukh Khan coaches India's women's hockey team as Kabir Khan in this 2007 film.,What is Chak De! India?,,
+2000s Bollywood,400,"This 2001 family drama's title translates to ""Sometimes Happiness, Sometimes Sorrow.""",What is Kabhi Khushi Kabhie Gham?,Reality,Most likely to believe a WhatsApp forward and send it to the whole family?
+2000s Bollywood,500,"In 3 Idiots, the real name of the student everyone knows as ""Rancho.""",Who is Phunsukh Wangdu?,,
+Christmas Movies,100,"The green, Christmas-hating grump who steals Christmas from Whoville.",Who is the Grinch?,,
+Christmas Movies,200,"In Home Alone 2, Kevin ends up alone in this city.",What is New York City?,,
+Christmas Movies,300,"The Grinch's loyal dog, who gets drafted as a reindeer.",Who is Max?,,
+Christmas Movies,400,Jim Carrey voiced Ebenezer Scrooge in this 2009 animated movie.,What is A Christmas Carol?,,
+Christmas Movies,500,"In Elf, Buddy's dad Walter works at a children's book publisher inside this famous New York skyscraper.",What is the Empire State Building?,Soul,"Most likely to give a long, emotional speech after one drink?"
+Before and After,100,"A red-and-white striped Christmas treat + a big, warty amphibian.",What is Candy Cane Toad?,,
+Before and After,200,The jolly man in the red suit + the fear of tight spaces.,What is Santa Claustrophobia?,Mind,Most likely to re-gift a present back to the person who gave it?
+Before and After,300,Peter Parker's superhero name + Michael Jackson's 1988 song about changing your ways.,What is Spider-Man in the Mirror?,,
+Before and After,400,"Benedict Cumberbatch's Sorcerer Supreme + the Netflix show set in Hawkins, Indiana.",What is Doctor Stranger Things?,,
+Before and After,500,Mariah Carey's 1994 holiday smash + the 1998 Tom Hanks and Meg Ryan email romance.,What is All I Want for Christmas Is You've Got Mail?,,
+World Knowledge,100,The largest ocean on Earth.,What is the Pacific Ocean?,,
+World Knowledge,200,This country gave the United States the Statue of Liberty.,What is France?,,
+World Knowledge,300,"Since 2023, this country has had the largest population in the world.",What is India?,Power,"Most likely to take over the kitchen and tell everyone they're cooking it wrong?"
+World Knowledge,400,"The smallest country in the world, entirely surrounded by the city of Rome.",What is Vatican City?,,
+World Knowledge,500,"This river flows through more countries than any other, including Germany, Austria and Hungary.",What is the Danube?,,
+Finish the Carol,100,"Finish the song! (GM: play it and pause before a famous line.)","""All I Want for Christmas Is You"" by Mariah Carey",,
+Finish the Carol,200,"Finish the song! (GM: play it and pause before a famous line.)","""Jingle Bell Rock"" by Bobby Helms",,
+Finish the Carol,300,"Finish the song! (GM: play it and pause before a famous line.)","""Last Christmas"" by Wham!",,
+Finish the Carol,400,"Finish the song! (GM: play it and pause before a famous line.)","""Rockin' Around the Christmas Tree"" by Brenda Lee",,
+Finish the Carol,500,"Finish the song! (GM: play it and pause before a famous line.)","""Underneath the Tree"" by Kelly Clarkson",,
+Finish the Song (Bollywood),100,"Finish the song! (GM: play it and pause before a famous line.)","""Chaiyya Chaiyya"" (Dil Se, 1998)",,
+Finish the Song (Bollywood),200,"Finish the song! (GM: play it and pause before a famous line.)","""Tujhe Dekha To"" (Dilwale Dulhania Le Jayenge, 1995)",,
+Finish the Song (Bollywood),300,"Finish the song! (GM: play it and pause before a famous line.)","""Bole Chudiyan"" (Kabhi Khushi Kabhie Gham, 2001)",,
+Finish the Song (Bollywood),400,"Finish the song! (GM: play it and pause before a famous line.)","""Kal Ho Naa Ho"" (Kal Ho Naa Ho, 2003)",,
+Finish the Song (Bollywood),500,"Finish the song! (GM: play it and pause before a famous line.)","""Dola Re Dola"" (Devdas, 2002)",,

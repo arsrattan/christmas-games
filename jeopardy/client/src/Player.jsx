@@ -224,7 +224,7 @@ function StoneVote({ state, act, you, picking, pickerTeam }) {
     <div className="stack" style={{ '--gem': a.stoneColor, textAlign: 'center' }}>
       <div style={{ display: 'flex', justifyContent: 'center' }}><Gem color={a.stoneColor} size={84} /></div>
       <h2 style={{ fontSize: '2.2rem', color: a.stoneColor }}>The {a.stone} Stone</h2>
-      <p style={{ fontSize: '1.15rem', fontWeight: 800 }}>{a.question}</p>
+      <p style={{ fontSize: '1.15rem', fontWeight: 800 }}>{a.prompt || a.question}</p>
       {picking ? (
         <p className="status big" style={{ margin: '0 auto' }}>Your team is on the spot. The room is voting on one of you…</p>
       ) : (
