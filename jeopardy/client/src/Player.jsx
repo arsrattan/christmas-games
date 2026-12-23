@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { socket, useRoomState, useConnected, hello, send, getIdentity, saveIdentity, clearIdentity, newPlayerId } from './socket.js'
 import { useWakeLock } from './wakeLock.js'
 import { Leaves, TitleMark, TeamMark, Gauntlet, Gem, useToast, ackWith, teamStyle, findTeam } from './components.jsx'
@@ -214,7 +214,88 @@ function InGame({ state, act, you }) {
   if (g.stage === 'board' && canControl) return <BoardPicker game={g} act={act} />
   if (g.stage === 'wager' && canControl) return <WagerInput game={g} act={act} team={team} />
   if (g.stage === 'stone') return <StoneVote state={state} act={act} you={you} picking={picking} pickerTeam={pickerTeam} />
+  const myAnswer = (g.stage === 'answering' && g.buzzed?.playerId === you.id) || (g.stage === 'dd-clue' && picking)
+  if (state.auto?.on && myAnswer) return <AnswerBox state={state} act={act} you={you} />
   return <BuzzPanel state={state} act={act} you={you} picking={picking} pickerTeam={pickerTeam} />
+}
+
+/** Seconds left until `deadline` (epoch ms), ticking. */
+function useSecondsLeft(deadline) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!deadline) return undefined
+    const t = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [deadline])
+  return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null
+}
+
+const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
+
+/** Auto host: type your answer, or hold the mic and say it. */
+function AnswerBox({ state, act, you }) {
+  const g = state.game
+  const a = g.active
+  const mine = state.auto?.answer && state.auto.answer.playerId === you.id ? state.auto.answer : null
+  const judging = mine?.status === 'judging'
+  const [text, setText] = useState('')
+  const [listening, setListening] = useState(false)
+  const [micErr, setMicErr] = useState(null)
+  const rec = useRef(null)
+  const secs = useSecondsLeft(state.auto?.deadline)
+  useEffect(() => () => { try { rec.current?.abort() } catch {} }, [])
+
+  const submit = t => {
+    const v = String(t ?? text).trim()
+    if (!v || judging) return
+    act('answer', { text: v })
+  }
+  const listen = () => {
+    if (!Recognition) { setMicErr("This phone's browser can't do speech. Type it instead."); return }
+    try {
+      const r = new Recognition()
+      r.lang = navigator.language || 'en-US'
+      r.interimResults = true
+      r.maxAlternatives = 1
+      let finalText = ''
+      r.onresult = e => {
+        let interim = ''
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const piece = e.results[i][0].transcript
+          if (e.results[i].isFinal) finalText += piece
+          else interim += piece
+        }
+        setText((finalText + interim).trim())
+      }
+      r.onerror = e => { setListening(false); setMicErr(e.error === 'not-allowed' ? 'Mic blocked. Allow it in your browser, or type.' : "Didn't catch that. Try again or type.") }
+      r.onend = () => { setListening(false); if (finalText.trim()) submit(finalText) }
+      rec.current = r
+      setMicErr(null)
+      setListening(true)
+      r.start()
+    } catch { setListening(false); setMicErr("Couldn't start the mic. Type it instead.") }
+  }
+
+  return (
+    <form className="stack" style={{ textAlign: 'center' }} onSubmit={e => { e.preventDefault(); submit() }}>
+      <h2 style={{ fontSize: '2rem' }}>{g.stage === 'dd-clue' ? 'Daily Double: your team answers' : "You're up!"}</h2>
+      {a && <p className="muted">{a.category} for {a.value}</p>}
+      {a?.question && <p style={{ fontWeight: 800, fontSize: '1.1rem' }}>{a.question}</p>}
+      {secs != null && !judging && <p className={`status${secs <= 5 ? ' big' : ''}`} style={{ margin: '0 auto' }}>{secs}s left</p>}
+      <input id="answer" className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Type your answer" maxLength={140}
+        autoComplete="off" autoCorrect="off" spellCheck={false} disabled={judging} style={{ fontSize: '1.2rem' }} />
+      <div className="row" style={{ gap: 10 }}>
+        <button type="button" className={`btn ${listening ? 'cran' : 'ghost'}`} style={{ flex: 1 }} onClick={() => (listening ? rec.current?.stop() : listen())} disabled={judging}>
+          {listening ? 'Listening… tap to stop' : '🎤 Say it'}
+        </button>
+        <button type="submit" className="btn gold" style={{ flex: 1 }} disabled={!text.trim() || judging}>
+          {judging ? 'Judging…' : 'Submit'}
+        </button>
+      </div>
+      {micErr && <p className="err">{micErr}</p>}
+      <p className="muted" style={{ fontSize: '.85rem' }}>No need to say "What is". Spelling doesn't have to be perfect.</p>
+    </form>
+  )
 }
 
 function StoneVote({ state, act, you, picking, pickerTeam }) {

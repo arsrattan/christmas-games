@@ -17,7 +17,7 @@ const DEFAULTS = {
   title: 'Avengers: Merry Doomsday',
   roomCode: 'DOOM',
   games: {
-    jeopardy: { title: 'MCU Jeopardy', enabled: true, sheetCsvUrl: '' },
+    jeopardy: { title: 'MCU Jeopardy', enabled: true, sheetCsvUrl: '', autoHost: false, readAloud: false },
     faceoff: { title: 'Multiverse Face-Off', enabled: true, sheetCsvUrl: '', wilds: 6, cardsPerGame: 100, matching: 'free' },
   },
   teams: [
@@ -45,6 +45,8 @@ export const ENV = {
   FACEOFF_WILDS: 'games.faceoff.wilds',
   FACEOFF_CARDS_PER_GAME: 'games.faceoff.cardsPerGame',
   FACEOFF_MATCHING: 'games.faceoff.matching',
+  JEOPARDY_AUTO_HOST: 'games.jeopardy.autoHost',
+  JEOPARDY_READ_ALOUD: 'games.jeopardy.readAloud',
   MUSIC_VOLUME: 'music.volume',
   MUSIC_LOBBY: 'music.lobby',
   MUSIC_JEOPARDY: 'music.jeopardy',
@@ -150,6 +152,13 @@ export function loadConfig(file = configFile(), env = process.env) {
       warnings.push(`${where(`games.${id}.sheetCsvUrl`)} should start with https://; ignoring it.`)
       out.sheetCsvUrl = ''
     }
+    if (id === 'jeopardy') {
+      const v = g.autoHost === undefined ? d.autoHost : g.autoHost
+      out.autoHost = v === true || /^(1|true|yes|on)$/i.test(String(v))
+      const ra = g.readAloud === undefined ? d.readAloud : g.readAloud
+      out.readAloud = ra === true || /^(1|true|yes|on)$/i.test(String(ra))
+      if (!(v === true || v === false || /^(1|0|true|false|yes|no|on|off)$/i.test(String(v)))) warnings.push(`${where('games.jeopardy.autoHost')} should be true or false; using false.`)
+    }
     if (id === 'faceoff') {
       const w = g.wilds === undefined ? d.wilds : Number(g.wilds)
       out.wilds = Number.isInteger(w) && w >= 0 && w <= 12 ? w : d.wilds
@@ -249,7 +258,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     console.log(`Config: ${path.relative(REPO_ROOT, c.file)}${c.envUsed.length ? `, overridden by env: ${c.envUsed.join(', ')}` : ''}`)
     console.log(`  title     ${c.title}`)
     console.log(`  roomCode  ${c.roomCode}`)
-    for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}${g.cardsPerGame != null ? `, ${g.cardsPerGame || 'all'} cards per game` : ''}${g.matching ? `, ${g.matching} matching` : ''}`)
+    for (const g of c.games) console.log(`  game      ${g.id}: "${g.title}"${g.enabled ? '' : ' (disabled)'}${g.sheetCsvUrl ? ' + Google Sheet' : ''}${g.wilds != null ? `, ${g.wilds} wilds` : ''}${g.cardsPerGame != null ? `, ${g.cardsPerGame || 'all'} cards per game` : ''}${g.matching ? `, ${g.matching} matching` : ''}${g.autoHost ? ', auto host' : ''}`)
     for (const t of c.teams) console.log(`  team      ${t.name} ${t.color}${t.icon ? `  icon ${t.icon.split('?')[0]}` : ''}`)
     console.log(`  music     volume ${Math.round(c.music.volume * 100)}; ${MUSIC_SCENES.map(k => `${k}: ${describeTracks(c.music.scenes[k])}`).join('; ')}`)
     if (c.warnings.length) { console.log('Warnings:'); for (const w of c.warnings) console.log(`  - ${w}`) } else console.log('No problems found.')

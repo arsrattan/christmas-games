@@ -3,6 +3,7 @@ import { saveSnapshot, loadSnapshot } from './persist.js'
 import { loadQuestions } from './questions.js'
 import { JeopardyGame } from './game.js'
 import { STONES } from './stones.js'
+import { AutoHost } from './autohost.js'
 import { heroById, cleanHeroId } from '../../shared/heroes.js'
 
 export const TITLE = (process.env.TITLE || 'Merry Doomsday').trim()
@@ -58,6 +59,10 @@ export class Room {
     this.stones = {} // 'Mind' -> { playerId, name, teamId }
     const dd = opts.dailyDoubles != null ? opts.dailyDoubles : process.env.DAILY_DOUBLES
     this.dailyDoubles = dd != null && dd !== '' ? Math.max(0, Math.floor(Number(dd) || 0)) : 0
+    const ah = opts.autoHost != null ? opts.autoHost : process.env.AUTO_HOST
+    const truthy = v => v === true || /^(1|true|yes|on)$/i.test(String(v ?? ''))
+    const ra = opts.readAloud != null ? opts.readAloud : process.env.READ_ALOUD
+    this.auto = new AutoHost(this, truthy(ah), truthy(ra))
     this.restored = loadSnapshot(this) // { players, teams, savedAt } or null
     this.seedTeams()
   }
@@ -342,6 +347,7 @@ export class Room {
       case 'set-picker': return inGame ? g.setPicker(payload.teamId) : 'No game running'
       case 'close-vote': return inGame ? g.closeVote() : 'No game running'
       case 'award-stone': return inGame ? g.awardStone(payload.playerId) : 'No game running'
+      case 'auto-host': return this.auto.setEnabled(!!payload.on)
       case 'clear-stone':
         if (!STONES[payload.stone]) return 'No such stone'
         delete this.stones[payload.stone]
@@ -390,6 +396,10 @@ export class Room {
       case 'vote':
         if (!g) return 'No game running'
         return g.vote(p, payload.candidateId)
+      case 'answer':
+        if (!g) return 'No game running'
+        if (!this.auto.enabled) return 'Say your answer out loud. The host is judging'
+        return this.auto.submit(p, payload.text)
       default: return 'Unknown action'
     }
   }
@@ -435,6 +445,7 @@ export class Room {
         error: this.questions.error ? 'Some questions had problems — see the GM console.' : null,
       },
       game: this.game ? this.game.publicState() : null,
+      auto: this.auto.publicState(),
       stones: Object.entries(STONES).map(([stone, info]) => {
         const h = this.stones[stone]
         return { stone, color: info.color, power: info.power, holder: h ? { ...h } : null }
@@ -469,6 +480,7 @@ export class Room {
         },
       })
     }
+    this.auto.plan()
     // re-sync when a pop-up card closes, so buttons that waited for it come alive
     clearTimeout(this.holdTimer)
     const hold = this.phase === 'game' ? this.game?.holdMs?.() || 0 : 0

@@ -23,6 +23,12 @@ games:
     title: "MCU Jeopardy"
     enabled: true
     sheetCsvUrl: ""
+    autoHost: false               # true: no human host needed. Buzzers open on their own once
+                                  # players have had time to read the clue, the buzzer types or says their
+                                  # answer on their phone, and Claude judges it (needs
+                                  # ANTHROPIC_API_KEY; without one, only close matches count).
+                                  # The GM page can switch it on or off mid-game.
+    readAloud: false              # with the auto host: true also has the TV read each clue aloud
   faceoff:
     title: "Multi-Versal Anomia"
     enabled: true

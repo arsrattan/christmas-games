@@ -180,6 +180,6 @@ for (const id of ['first-shot', 'steal', 'stone']) if (!intros.has(id)) fail(`no
 if (!heldBuzzes) fail('no buzz was held back by a pop-up card')
 if (Object.values(firstShot).some(n => !n)) fail(`first shot paths not all played: ${JSON.stringify(firstShot)}`)
 console.log(`PASS: ${played} clues played, ${stones} of ${stoneTiles} stones claimed, first shots ${JSON.stringify(firstShot)}, cards: ${[...intros].join(', ')}, ${heldBuzzes} buzzes held for a card`)
-for (const s of gm.state.stones) console.log(`  ${s.stone.padEnd(8)} ${s.holder.name}`)
+for (const s of gm.state.stones) console.log(`  ${s.stone.padEnd(8)} ${s.holder?.name || "(unclaimed)"}`)
 console.log('  scores:', gm.state.teams.map(t => `${t.name} ${t.score}`).join(', '))
 cleanup(0)
