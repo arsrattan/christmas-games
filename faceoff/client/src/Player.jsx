@@ -206,6 +206,7 @@ function InGame({ state, act, you }) {
   const myTurn = g.turnPlayerId === you.id
   const turnName = g.seats.find(s => s.id === g.turnPlayerId)?.name
   const wait = useIntroLeft(g.intro) // a pop-up card is up: flips and "they got me" wait for it
+  const [picking, setPicking] = useState(false)
   const waitSecs = Math.ceil(wait / 1000)
 
   if (!me) return <p className="status">You'll get a seat in a moment…</p>
@@ -239,9 +240,25 @@ function InGame({ state, act, you }) {
   else if (wait && myTurn && !f) status = <>Read the card… you flip in {waitSecs}s</>
   else if (f) status = <>Face-off: <b>{f.a.name}</b> vs <b>{f.b.name}</b>. Watch the TV!</>
   else if (myTurn) status = <b className="fo-yourturn">Your turn!</b>
+  else if (g.free && g.deckCount === 0) status = <>Deck's out. Play any matches left!</>
   else status = <>Waiting for <b>{turnName}</b> to flip</>
 
   const canFlip = myTurn && !f && !g.paused && g.deckCount > 0 && !wait
+  if (g.free && picking) {
+    const others = g.seats.filter(s => s.id !== you.id && s.showing)
+    return (
+      <div className="stack fo-lost">
+        <h2 style={{ fontSize: '1.8rem' }}>Who beat you?</h2>
+        <p className="muted">They take your top card. Only tap this if your gems really matched.</p>
+        {others.map(s => (
+          <button key={s.id} className="btn ghost block fo-lost-pick" onClick={() => { act('concede', { winnerId: s.id }); setPicking(false) }}>
+            <Gem symbol={s.showing.symbol} size={26} /> {s.name}
+          </button>
+        ))}
+        <button className="btn block" onClick={() => setPicking(false)}>Never mind</button>
+      </div>
+    )
+  }
   return (
     <div className="fo-phone-main">
       <div className="fo-mycard" style={me.showing ? { '--gem-c': GEMS[me.showing.symbol].color } : undefined}>
@@ -263,6 +280,9 @@ function InGame({ state, act, you }) {
         <span>{g.deckCount} left in the deck</span>
         {g.wild && <span className="fo-phone-wild">Wild <WildPair symbols={g.wild.symbols} size={26} /></span>}
       </div>
+      {g.free && me.showing && (
+        <button className="btn cran block fo-gotme" disabled={g.paused} onClick={() => setPicking(true)}>They got me</button>
+      )}
     </div>
   )
 }

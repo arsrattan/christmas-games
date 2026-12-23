@@ -16,7 +16,7 @@ const teams = [
   { name: 'Avengers', color: '#d0433b', icon: '/icons/avengers.png' },
   { name: 'X-Men', color: '#e7b93c', icon: null },
 ]
-const room = new Room(nsp, 'HUB', { title: 'Merry Face-Off', teams, sheetUrl: '', cardsCsv: '', stateFile: STATE, seed: 3, wilds: 4, cardsPerGame: 40 })
+const room = new Room(nsp, 'HUB', { title: 'Merry Face-Off', teams, sheetUrl: '', cardsCsv: '', stateFile: STATE, seed: 3, wilds: 4, cardsPerGame: 40, matching: 'forced' })
 await room.loadCards()
 if (room.cards.cards.length < 300) fail(`expected 300+ cards from the default file, got ${room.cards.cards.length}`)
 

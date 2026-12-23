@@ -11,6 +11,11 @@ import { makeIntro, holdLeft, publicIntro, waitText } from '../../shared/hold.js
 // category, and the winner takes the loser's top card. The loser's next card may set off another
 // face-off (a cascade). Wilds go to the center and the flipper goes again. The game ends when
 // the deck is empty and nothing is pending.
+//
+// Two modes. 'forced' (the original): the server spots every match and opens a face-off on every
+// screen. 'free' (the default, like the real card game): nobody is told about a match. Flipping
+// never stops; players have to spot matches themselves, and the loser (or the GM) records the
+// result with claim(). The server only checks quietly that the two cards really match.
 
 const HISTORY_MAX = 25
 
@@ -24,7 +29,7 @@ export class FaceoffGame {
    * @param {number} [o.deal=0]  categories dealt into this game's deck, picked at random from the
    *   pool; 0 (or more than the pool) uses every card
    */
-  static create({ cards, playerIds, seed, wilds = 6, deal = 0 }) {
+  static create({ cards, playerIds, seed, wilds = 6, deal = 0, matching = 'free' }) {
     const rng = makeRng(seed)
     const g = new FaceoffGame()
     g.cards = []
@@ -76,6 +81,7 @@ export class FaceoffGame {
     g.skipped = []
     g.history = []
     g.nextFaceoffId = 1
+    g.free = matching !== 'forced'
     g.paused = false
     g.over = false
     g.lastResult = null
@@ -143,6 +149,13 @@ export class FaceoffGame {
   /** Open the next face-off (or finish the game). `chain` counts consecutive face-offs since a flip. */
   advance(chain) {
     this.prune()
+    if (this.free) {
+      // nobody is told about matches; the game ends once the deck is out and none are left to play
+      this.faceoff = null
+      if (!this.deck.length && !this.findPair()) this.over = true
+      this.check()
+      return
+    }
     const pair = this.findPair()
     if (pair) {
       const [A, B, ca, cb] = pair
@@ -223,7 +236,8 @@ export class FaceoffGame {
   }
 
   /** The face-off winner takes the loser's top card. */
-  resolve(winnerId, faceoffId) {
+  resolve(winnerId, faceoffId, claimLoserId) {
+    if (this.free) return this.claim(winnerId, claimLoserId)
     const f = this.faceoff
     if (!f) return 'No face-off right now'
     if (faceoffId != null && Number(faceoffId) !== f.id) return 'That face-off is already decided'
@@ -239,8 +253,31 @@ export class FaceoffGame {
     return null
   }
 
+  /**
+   * Free play: record a face-off the players found themselves. The loser's top card goes to the
+   * winner. Rejected (quietly, as a toast) if the two showing cards don't actually match.
+   */
+  claim(winnerId, loserId) {
+    if (this.over) return 'The game is over'
+    if (this.paused) return 'Paused: hang on a sec'
+    if (!winnerId || !loserId || winnerId === loserId) return 'Pick who won'
+    const W = this.seatOf(winnerId), L = this.seatOf(loserId)
+    if (!W || !L) return "They're not in this game"
+    const cw = this.top(W), cl = this.top(L)
+    if (!cw || !cl) return 'Both players need a card showing'
+    if (!this.matches(cw.symbol, cl.symbol)) return "Those two cards don't match: no face-off"
+    this.snapshot()
+    const cardId = L.pile.pop()
+    W.won.push(cardId)
+    this.stats.faceoffs++
+    this.lastResult = { winnerId, loserId, category: this.cards[cardId].category, symbol: this.cards[cardId].symbol, claimed: true }
+    this.advance(1)
+    return null
+  }
+
   /** "They got me": the tapping player loses. */
-  concede(playerId, faceoffId) {
+  concede(playerId, faceoffId, winnerId) {
+    if (this.free) return this.claim(winnerId, playerId)
     const f = this.faceoff
     if (!f) return 'No face-off right now'
     if (faceoffId != null && Number(faceoffId) !== f.id) return 'That face-off is already decided'
@@ -351,6 +388,7 @@ export class FaceoffGame {
       faceoff: f ? { id: f.id, chain: f.chain, a: side(f.a, f.b), b: side(f.b, f.a) } : null,
       lastResult: this.lastResult ? { ...this.lastResult } : null,
       lastFlip: this.lastFlip ? { ...this.lastFlip } : null,
+      free: !!this.free,
       paused: this.paused,
       over: this.over,
       canUndo: this.history.length > 0,

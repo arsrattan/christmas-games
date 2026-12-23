@@ -28,6 +28,9 @@ games:
     enabled: true
     sheetCsvUrl: ""
     wilds: 6                      # wild cards in the deck (0–12)
+    matching: free                # free: nobody is told about matches, players spot them and the
+                                  # loser taps "They got me" (like the real card game).
+                                  # forced: every match pops up on every screen as a face-off.
     cardsPerGame: 100             # categories dealt into each game, picked fresh from the full
                                   # list every game; "all" uses every card (a much longer game)
 

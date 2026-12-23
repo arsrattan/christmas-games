@@ -54,6 +54,7 @@ const faceoff = new FaceoffRoom(faceoffNsp, config.roomCode, {
   sheetUrl: gameCfg('faceoff').sheetCsvUrl,
   wilds: gameCfg('faceoff').wilds,
   cardsPerGame: gameCfg('faceoff').cardsPerGame,
+  matching: gameCfg('faceoff').matching,
   seed: process.env.SEED,
   stateFile: path.join(DATA_DIR, 'faceoff.json'),
 })
