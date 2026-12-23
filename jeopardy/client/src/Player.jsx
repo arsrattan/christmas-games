@@ -230,6 +230,8 @@ function useSecondsLeft(deadline) {
   return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null
 }
 
+// Hidden for now: players type their answers. Flip to true to bring the mic button back.
+const SHOW_SAY_IT = false
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
 // iPhones/iPads: the browser speech API only works in Safari with Siri & Dictation on, and fails
 // instantly in Chrome or in-app browsers. The keyboard's own dictation mic always works, so use that.
@@ -309,9 +311,11 @@ function AnswerBox({ state, act, you }) {
       <input id="answer" ref={inputRef} className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Type your answer" maxLength={140}
         autoComplete="off" autoCorrect="off" spellCheck={false} disabled={judging} style={{ fontSize: '1.2rem' }} />
       <div className="row" style={{ gap: 10 }}>
-        <button type="button" className={`btn ${listening ? 'cran' : 'ghost'}`} style={{ flex: 1 }} onClick={() => (listening ? rec.current?.stop() : listen())} disabled={judging}>
-          {listening ? 'Listening… tap to stop' : '🎤 Say it'}
-        </button>
+        {SHOW_SAY_IT && (
+          <button type="button" className={`btn ${listening ? 'cran' : 'ghost'}`} style={{ flex: 1 }} onClick={() => (listening ? rec.current?.stop() : listen())} disabled={judging}>
+            {listening ? 'Listening… tap to stop' : '🎤 Say it'}
+          </button>
+        )}
         <button type="submit" className="btn gold" style={{ flex: 1 }} disabled={!text.trim() || judging}>
           {judging ? 'Judging…' : 'Submit'}
         </button>
