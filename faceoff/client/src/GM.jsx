@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useRoomState, useHello, useConnected, send } from './socket.js'
 import { TitleMark, useToast, ackWith, ConfirmButton } from './components.jsx'
 import { Gem, WildPair } from './Gem.jsx'
@@ -64,6 +64,39 @@ function Lobby({ state, act }) {
   )
 }
 
+/** Free play: record a face-off the players found themselves, or flip for a dead phone. */
+function FreeClaim({ g, act, turn }) {
+  const [win, setWin] = useState('')
+  const [lose, setLose] = useState('')
+  const live = g.seats.filter(s => s.showing)
+  return (
+    <div className="fo-gm-duel">
+      <button className="btn gold block fo-big" disabled={g.paused || !g.deckCount} onClick={() => act('flip-for')}>
+        Flip for {turn?.name || '…'}
+      </button>
+      <p className="muted fo-gm-q">Free play: nobody is told about matches. Record a face-off here if the loser can't.</p>
+      <div className="row" style={{ gap: 8 }}>
+        <select className="field" value={win} onChange={e => setWin(e.target.value)} aria-label="Winner">
+          <option value="">Winner…</option>
+          {live.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+        <select className="field" value={lose} onChange={e => setLose(e.target.value)} aria-label="Loser">
+          <option value="">Loser…</option>
+          {live.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </select>
+      </div>
+      <button className="btn sage block" disabled={!win || !lose || win === lose} onClick={() => { act('resolve', { winnerId: win, loserId: lose }); setWin(''); setLose('') }}>
+        Give the loser's card to the winner
+      </button>
+      <div className="row fo-gm-row">
+        <span className="muted">{g.deckCount ? 'Use Flip if a phone is dead.' : "Deck's out. End the game when matches are done."}</span>
+        <span className="spacer" />
+        <button className="btn ghost small" disabled={!g.canUndo} onClick={() => act('undo')}>↶ Undo last result</button>
+      </div>
+    </div>
+  )
+}
+
 function Running({ state, act }) {
   const g = state.game
   const f = g.faceoff
@@ -92,7 +125,7 @@ function Running({ state, act }) {
         </div>
       </details>
 
-      {f ? (
+      {g.free ? <FreeClaim g={g} act={act} turn={turn} /> : f ? (
         <div className="fo-gm-duel">
           <p className="muted fo-gm-q">Who answered first?</p>
           {[f.a, f.b].map(side => (

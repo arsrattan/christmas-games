@@ -27,7 +27,7 @@ process.on('unhandledRejection', e => fail(e?.message || String(e)))
 
 async function startServer() {
   server = spawn(process.execPath, ['faceoff/server/index.js'], {
-    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '', INTRO_MS: '300' },
+    env: { ...process.env, PORT: String(PORT), ROOM_CODE: 'FACE', STATE_FILE: STATE, SHEET_CSV_URL: '', SEED, CARDS_CSV: '', INTRO_MS: '300', MATCHING: 'forced' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((res, rej) => {

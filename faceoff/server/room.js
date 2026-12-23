@@ -39,6 +39,8 @@ export class Room {
     this.cards = { cards: [], source: 'file', error: null }
     this.seed = !blank(opts.seed) ? String(opts.seed) : !blank(process.env.SEED) ? process.env.SEED : null
     this.wilds = !blank(opts.wilds) ? clampWilds(opts.wilds) : !blank(process.env.WILDS) ? clampWilds(process.env.WILDS) : 6
+    const m = String(!blank(opts.matching) ? opts.matching : process.env.MATCHING || 'free').trim().toLowerCase()
+    this.matching = m === 'forced' ? 'forced' : 'free'
     this.cardsPerGame = !blank(opts.cardsPerGame) ? clampDeal(opts.cardsPerGame) : !blank(process.env.CARDS_PER_GAME) ? clampDeal(process.env.CARDS_PER_GAME) : 100
     this.gamesStarted = 0
     this.rev = 0 // bumps on every sync; acks carry it so clients/tests know which state reflects their action
@@ -159,7 +161,7 @@ export class Room {
     // SEED gives a repeatable deck; a second game in the same run gets a different (but still repeatable) shuffle.
     const seed = this.seed != null ? `${this.seed}${this.gamesStarted ? `-${this.gamesStarted}` : ''}` : null
     this.gamesStarted++
-    this.game = FaceoffGame.create({ cards: this.cards.cards, playerIds: ids, seed, wilds: this.wilds, deal: this.cardsPerGame })
+    this.game = FaceoffGame.create({ cards: this.cards.cards, playerIds: ids, seed, wilds: this.wilds, deal: this.cardsPerGame, matching: this.matching })
     this.phase = 'game'
     return null
   }
@@ -220,7 +222,7 @@ export class Room {
         return g.adjust(payload.playerId, payload.delta)
       case 'pause': return inGame ? g.setPaused(true) : 'No game running'
       case 'resume': return inGame ? g.setPaused(false) : 'No game running'
-      case 'resolve': return inGame ? g.resolve(payload.winnerId, payload.faceoffId) : 'No game running'
+      case 'resolve': return inGame ? g.resolve(payload.winnerId, payload.faceoffId, payload.loserId) : 'No game running'
       case 'skip': return inGame ? g.skip(payload.faceoffId) : 'No game running'
       case 'undo': {
         // Undo can also take back the result that ended the game.
@@ -244,7 +246,7 @@ export class Room {
     const g = this.phase === 'game' ? this.game : null
     switch (type) {
       case 'flip': return g ? g.flip(p.id) : 'No game running'
-      case 'concede': return g ? g.concede(p.id, payload.faceoffId) : 'No game running'
+      case 'concede': return g ? g.concede(p.id, payload.faceoffId, payload.winnerId) : 'No game running'
       default: return 'Unknown action'
     }
   }
@@ -261,6 +263,7 @@ export class Room {
       cards: {
         count: this.cards.cards.length,
         wilds: this.wilds,
+        matching: this.matching,
         perGame: this.cardsPerGame && this.cardsPerGame < this.cards.cards.length ? this.cardsPerGame : this.cards.cards.length,
         source: this.cards.source,
         error: this.cards.error ? 'Some cards had problems: see the GM console.' : null,
