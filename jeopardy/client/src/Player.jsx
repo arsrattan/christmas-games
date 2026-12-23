@@ -231,6 +231,16 @@ function useSecondsLeft(deadline) {
 }
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null
+// iPhones/iPads: the browser speech API only works in Safari with Siri & Dictation on, and fails
+// instantly in Chrome or in-app browsers. The keyboard's own dictation mic always works, so use that.
+const IS_IOS = typeof navigator !== 'undefined' && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+const MIC_ERRORS = {
+  'not-allowed': 'Mic access is blocked for this site.',
+  'service-not-allowed': "This browser won't do speech here.",
+  'audio-capture': "Couldn't find a microphone.",
+  network: 'Speech needs a connection to work.',
+  'no-speech': "Didn't hear anything.",
+}
 
 /** Auto host: type your answer, or hold the mic and say it. */
 function AnswerBox({ state, act, you }) {
@@ -242,6 +252,8 @@ function AnswerBox({ state, act, you }) {
   const [listening, setListening] = useState(false)
   const [micErr, setMicErr] = useState(null)
   const rec = useRef(null)
+  const inputRef = useRef(null)
+  const [hint, setHint] = useState(null)
   const secs = useSecondsLeft(state.auto?.deadline)
   useEffect(() => () => { try { rec.current?.abort() } catch {} }, [])
 
@@ -250,8 +262,15 @@ function AnswerBox({ state, act, you }) {
     if (!v || judging) return
     act('answer', { text: v })
   }
+  // Fall back to the keyboard's dictation mic: focus the box and say how.
+  const dictate = why => {
+    setListening(false)
+    setMicErr(why || null)
+    setHint('Tap the 🎤 on your keyboard and say your answer, then tap Submit.')
+    try { inputRef.current?.focus() } catch {}
+  }
   const listen = () => {
-    if (!Recognition) { setMicErr("This phone's browser can't do speech. Type it instead."); return }
+    if (!Recognition || IS_IOS) return dictate(null)
     try {
       const r = new Recognition()
       r.lang = navigator.language || 'en-US'
@@ -267,13 +286,18 @@ function AnswerBox({ state, act, you }) {
         }
         setText((finalText + interim).trim())
       }
-      r.onerror = e => { setListening(false); setMicErr(e.error === 'not-allowed' ? 'Mic blocked. Allow it in your browser, or type.' : "Didn't catch that. Try again or type.") }
-      r.onend = () => { setListening(false); if (finalText.trim()) submit(finalText) }
+      let failed = false
+      r.onerror = e => { failed = true; dictate(MIC_ERRORS[e.error] || `Speech didn't work (${e.error || 'unknown error'}).`) }
+      r.onend = () => {
+        setListening(false)
+        if (finalText.trim()) submit(finalText)
+        else if (!failed) setMicErr("Didn't catch that. Tap Say it again, or type.")
+      }
       rec.current = r
       setMicErr(null)
       setListening(true)
       r.start()
-    } catch { setListening(false); setMicErr("Couldn't start the mic. Type it instead.") }
+    } catch { dictate("Couldn't start the mic here.") }
   }
 
   return (
@@ -282,7 +306,7 @@ function AnswerBox({ state, act, you }) {
       {a && <p className="muted">{a.category} for {a.value}</p>}
       {a?.question && <p style={{ fontWeight: 800, fontSize: '1.1rem' }}>{a.question}</p>}
       {secs != null && !judging && <p className={`status${secs <= 5 ? ' big' : ''}`} style={{ margin: '0 auto' }}>{secs}s left</p>}
-      <input id="answer" className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Type your answer" maxLength={140}
+      <input id="answer" ref={inputRef} className="field" value={text} onChange={e => setText(e.target.value)} placeholder="Type your answer" maxLength={140}
         autoComplete="off" autoCorrect="off" spellCheck={false} disabled={judging} style={{ fontSize: '1.2rem' }} />
       <div className="row" style={{ gap: 10 }}>
         <button type="button" className={`btn ${listening ? 'cran' : 'ghost'}`} style={{ flex: 1 }} onClick={() => (listening ? rec.current?.stop() : listen())} disabled={judging}>
@@ -293,6 +317,7 @@ function AnswerBox({ state, act, you }) {
         </button>
       </div>
       {micErr && <p className="err">{micErr}</p>}
+      {hint && <p className="status" style={{ margin: '0 auto' }}>{hint}</p>}
       <p className="muted" style={{ fontSize: '.85rem' }}>No need to say "What is". Spelling doesn't have to be perfect.</p>
     </form>
   )
