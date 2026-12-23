@@ -625,3 +625,7 @@ label.lbl { display: block; font-weight: 700; color: var(--cream-dim); margin: 1
    overflow; anything still too big is shrunk to fit by shared/fit.js. */
 .host { font-size: clamp(14px, min(1.6vw, 2.9vh), 34px); }
 .lobby-how { margin-top: 2.4vh; font-size: .8em; flex: none; }
+
+/* auto host: countdown and the answer being judged */
+.auto-strip { display: flex; flex-direction: column; align-items: center; gap: .6vh; margin-top: 1.5vh; }
+.auto-strip .mono { font-size: .9em; letter-spacing: .14em; }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useRoomState, useHello, useConnected } from './socket.js'
 import { sfx, useSoundToggle } from './sound.js'
 import { playClip, stopClip } from '../../../shared/music.js'
@@ -15,6 +15,7 @@ export default function Host() {
   const [soundOn, toggleSound] = useSoundToggle()
   useHello(() => ({ role: 'host' }), [])
   useStageSounds(state)
+  useReadAloud(state, soundOn)
   useTuneClip(state?.phase === 'game' ? state.game : null)
   const mainRef = useRef(null)
   useFitBox(mainRef)
@@ -78,6 +79,50 @@ function useTuneClip(g) {
     else stopClip()
   }, [key]) // eslint-disable-line
   useEffect(() => () => stopClip(), [])
+}
+
+/** Auto host: the TV reads each new clue aloud (needs sound on). */
+function useReadAloud(state, soundOn) {
+  const last = useRef('')
+  useEffect(() => {
+    const g = state?.phase === 'game' ? state.game : null
+    const a = g?.active
+    if (!state?.auto?.on || !soundOn || !a || g.stage !== 'clue' || !a.question || !window.speechSynthesis) return
+    const key = `${a.cat}:${a.idx}`
+    if (last.current === key) return
+    last.current = key
+    try {
+      window.speechSynthesis.cancel()
+      const u = new SpeechSynthesisUtterance(`${a.category}, for ${a.value}. ${a.question}`)
+      u.rate = 0.95
+      window.speechSynthesis.speak(u)
+    } catch {}
+  }, [state, soundOn])
+}
+
+/** Auto host strip under the clue: countdown and the answer being judged. */
+function AutoStrip({ state }) {
+  const auto = state.auto
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    if (!auto?.deadline) return undefined
+    const t = setInterval(() => setNow(Date.now()), 250)
+    return () => clearInterval(t)
+  }, [auto?.deadline])
+  if (!auto?.on) return null
+  const secs = auto.deadline ? Math.max(0, Math.ceil((auto.deadline - now) / 1000)) : null
+  const a = auto.answer
+  const verdict = a?.status === 'right' ? '✓ Correct' : a?.status === 'wrong' ? (a.text ? '✗ Not quite' : "✗ Time's up") : 'Judging…'
+  return (
+    <div className="auto-strip">
+      {a && (a.text || a.status !== 'judging') && (
+        <p className={`result ${a.status === 'right' ? 'good' : a.status === 'wrong' ? 'bad' : 'muted'}`}>
+          {a.name}{a.text ? <>: “{a.text}”</> : ''} {verdict}
+        </p>
+      )}
+      {secs != null && <p className="muted mono">{secs}s</p>}
+    </div>
+  )
 }
 
 function useStageSounds(state) {
@@ -230,6 +275,7 @@ function StoneVote({ state, picker }) {
           <p className="vote-meter">{v.votedCount} of {v.voterCount} votes in</p>
         </>
       )}
+      <AutoStrip state={state} />
     </div>
   )
 }
@@ -275,9 +321,10 @@ function Clue({ state, picker }) {
       {g.stage === 'buzz' && <BuzzBanner g={g} />}
       {g.stage === 'answering' && g.buzzed && (
         <div className="banner answering" style={teamStyle(buzzedTeam?.color)}>
-          {g.buzzed.name} for {buzzedTeam?.name || 'their team'}
+          {g.buzzed.name} for {buzzedTeam?.name || 'their team'}{state.auto?.on ? ': answer on your phone' : ''}
         </div>
       )}
+      <AutoStrip state={state} />
       {g.stage === 'dd-clue' && picker && (
         <div className="banner answering" style={teamStyle(picker.color)}>{picker.name}, your answer?</div>
       )}
@@ -312,6 +359,7 @@ function Reveal({ state }) {
       {a && <p className="clue-text" style={{ fontSize: '1.6em', opacity: .8 }}>{a.question}</p>}
       {a?.answer && <p className="answer-text">{a.answer}</p>}
       {line}
+      <AutoStrip state={state} />
       <FestivePhoto key={a ? `${a.cat}:${a.idx}` : 'reveal'} className="reveal-photo" />
     </div>
   )

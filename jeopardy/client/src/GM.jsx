@@ -110,6 +110,10 @@ function GamePanel({ state, act }) {
       <div className="panel stack">
         <div className="row">
           <span className="stage-tag">{STAGE_LABEL[g.stage] || g.stage}</span>
+          <button className={`btn small ${state.auto?.on ? 'sage' : 'ghost'}`} onClick={() => act('auto-host', { on: !state.auto?.on })}
+            title="The TV reads clues, buzzers open on their own, phones answer and Claude judges">
+            {state.auto?.on ? 'Auto host: on' : 'Auto host: off'}
+          </button>
           <span className="spacer" />
           <label className="row muted" style={{ gap: 6 }}>
             Picking:
@@ -139,6 +143,9 @@ function GamePanel({ state, act }) {
           </>
         )}
 
+        {state.auto?.on && state.auto.answer && (
+          <p className="muted">Auto host: <b>{state.auto.answer.name}</b> answered “{state.auto.answer.text || '(nothing)'}”: {state.auto.answer.status}. Your taps still override.</p>
+        )}
         {g.stage === 'board' && <p>Waiting for <b style={{ color: picker?.color }}>{picker?.name || 'a team'}</b> to pick, or pick for them below.</p>}
 
         {g.stage === 'clue' && g.firstShot && (
