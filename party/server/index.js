@@ -43,6 +43,7 @@ const jeopardy = new JeopardyRoom(jeopardyNsp, config.roomCode, {
   teams: config.teams,
   sheetUrl: gameCfg('jeopardy').sheetCsvUrl,
   autoHost: gameCfg('jeopardy').autoHost,
+  readAloud: gameCfg('jeopardy').readAloud,
   stateFile: path.join(DATA_DIR, 'jeopardy.json'),
 })
 if (jeopardy.restored) console.log(`[jeopardy] restored ${jeopardy.restored.players} player(s) (saved ${jeopardy.restored.savedAt})`)

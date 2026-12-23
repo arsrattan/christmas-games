@@ -17,7 +17,7 @@ const DEFAULTS = {
   title: 'Avengers: Merry Doomsday',
   roomCode: 'DOOM',
   games: {
-    jeopardy: { title: 'MCU Jeopardy', enabled: true, sheetCsvUrl: '', autoHost: false },
+    jeopardy: { title: 'MCU Jeopardy', enabled: true, sheetCsvUrl: '', autoHost: false, readAloud: false },
     faceoff: { title: 'Multiverse Face-Off', enabled: true, sheetCsvUrl: '', wilds: 6, cardsPerGame: 100, matching: 'free' },
   },
   teams: [
@@ -46,6 +46,7 @@ export const ENV = {
   FACEOFF_CARDS_PER_GAME: 'games.faceoff.cardsPerGame',
   FACEOFF_MATCHING: 'games.faceoff.matching',
   JEOPARDY_AUTO_HOST: 'games.jeopardy.autoHost',
+  JEOPARDY_READ_ALOUD: 'games.jeopardy.readAloud',
   MUSIC_VOLUME: 'music.volume',
   MUSIC_LOBBY: 'music.lobby',
   MUSIC_JEOPARDY: 'music.jeopardy',
@@ -154,6 +155,8 @@ export function loadConfig(file = configFile(), env = process.env) {
     if (id === 'jeopardy') {
       const v = g.autoHost === undefined ? d.autoHost : g.autoHost
       out.autoHost = v === true || /^(1|true|yes|on)$/i.test(String(v))
+      const ra = g.readAloud === undefined ? d.readAloud : g.readAloud
+      out.readAloud = ra === true || /^(1|true|yes|on)$/i.test(String(ra))
       if (!(v === true || v === false || /^(1|0|true|false|yes|no|on|off)$/i.test(String(v)))) warnings.push(`${where('games.jeopardy.autoHost')} should be true or false; using false.`)
     }
     if (id === 'faceoff') {

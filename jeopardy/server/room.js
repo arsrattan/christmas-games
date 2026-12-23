@@ -60,7 +60,9 @@ export class Room {
     const dd = opts.dailyDoubles != null ? opts.dailyDoubles : process.env.DAILY_DOUBLES
     this.dailyDoubles = dd != null && dd !== '' ? Math.max(0, Math.floor(Number(dd) || 0)) : 0
     const ah = opts.autoHost != null ? opts.autoHost : process.env.AUTO_HOST
-    this.auto = new AutoHost(this, ah === true || /^(1|true|yes|on)$/i.test(String(ah ?? '')))
+    const truthy = v => v === true || /^(1|true|yes|on)$/i.test(String(v ?? ''))
+    const ra = opts.readAloud != null ? opts.readAloud : process.env.READ_ALOUD
+    this.auto = new AutoHost(this, truthy(ah), truthy(ra))
     this.restored = loadSnapshot(this) // { players, teams, savedAt } or null
     this.seedTeams()
   }

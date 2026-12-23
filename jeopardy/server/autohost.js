@@ -3,7 +3,7 @@ import { judgeAnswer } from './judge.js'
 // The auto host: runs a Jeopardy game with no human at /gm. It does what the GM would tap,
 // on a clock, after every state change:
 //   board      the picking team picks on a phone; after PICK_MS it picks a random tile for them
-//   clue       the TV reads the clue aloud; then buzzers open for everyone
+//   clue       players read the clue (the TV can read it aloud too); then buzzers open for everyone
 //   buzz       nobody buzzes within BUZZ_MS → "nobody got it"
 //   answering  the buzzer types or says their answer on their phone; judge.js decides;
 //              no answer within ANSWER_MS → wrong
@@ -35,9 +35,10 @@ export function readMs(question) {
 const pick = list => list[Math.floor(Math.random() * list.length)]
 
 export class AutoHost {
-  constructor(room, enabled) {
+  constructor(room, enabled, readAloud = false) {
     this.room = room
     this.enabled = !!enabled
+    this.readAloud = !!readAloud // the TV speaks each clue; off = players read it on screen
     this.timer = null
     this.key = null
     this.deadline = null // epoch ms the current step ends, for countdowns
@@ -175,6 +176,7 @@ export class AutoHost {
     const a = this.answer && g && this.answer.clueKey === this.clueKey(g) ? this.answer : null
     return {
       on: this.enabled,
+      readAloud: this.enabled && this.readAloud,
       deadline: this.enabled ? this.deadline : null,
       answer: a ? { playerId: a.playerId, name: a.name, text: a.text, status: a.status } : null,
     }

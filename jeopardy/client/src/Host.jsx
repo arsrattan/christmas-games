@@ -81,13 +81,13 @@ function useTuneClip(g) {
   useEffect(() => () => stopClip(), [])
 }
 
-/** Auto host: the TV reads each new clue aloud (needs sound on). */
+/** Auto host with readAloud on: the TV reads each new clue aloud (needs sound on). */
 function useReadAloud(state, soundOn) {
   const last = useRef('')
   useEffect(() => {
     const g = state?.phase === 'game' ? state.game : null
     const a = g?.active
-    if (!state?.auto?.on || !soundOn || !a || g.stage !== 'clue' || !a.question || !window.speechSynthesis) return
+    if (!state?.auto?.readAloud || !soundOn || !a || g.stage !== 'clue' || !a.question || !window.speechSynthesis) return
     const key = `${a.cat}:${a.idx}`
     if (last.current === key) return
     last.current = key
